@@ -155,11 +155,11 @@ export async function deleteRef(id) {
 
 /* ---------- fluxo de caixa ---------- */
 function mapLanc(r) {
-  return { id: r.id, tipo: r.tipo, cat: r.categoria, desc: r.descricao || '', valor: Number(r.valor), data: r.data, pago: !!r.pago, orcId: r.orcamento_id || null };
+  return { id: r.id, tipo: r.tipo, cat: r.categoria, desc: r.descricao || '', valor: Number(r.valor), data: r.data, pago: !!r.pago, orcId: r.orcamento_id || null, compraId: r.compra_id || null };
 }
 export async function createLanc(l) {
   const { data, error } = await supabase.from('lancamentos')
-    .insert({ tipo: l.tipo, categoria: l.cat, descricao: l.desc || '', valor: l.valor, data: l.data, pago: l.pago, orcamento_id: l.orcId || null })
+    .insert({ tipo: l.tipo, categoria: l.cat, descricao: l.desc || '', valor: l.valor, data: l.data, pago: l.pago, orcamento_id: l.orcId || null, compra_id: l.compraId || null })
     .select().single();
   fail(error); return mapLanc(data);
 }
@@ -170,6 +170,14 @@ export async function createLancMany(list) {
 }
 export async function setLancPago(id, pago) {
   const { error } = await supabase.from('lancamentos').update({ pago }).eq('id', id);
+  fail(error);
+}
+export async function deleteLancDaCompra(compraId) {
+  const { error } = await supabase.from('lancamentos').delete().eq('compra_id', compraId);
+  fail(error);
+}
+export async function updateLancDaCompra(compraId, patch) {
+  const { error } = await supabase.from('lancamentos').update({ valor: patch.valor, descricao: patch.desc }).eq('compra_id', compraId);
   fail(error);
 }
 export async function deleteLanc(id) {

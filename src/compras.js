@@ -8,6 +8,7 @@ function normUrl(u) {
   try { const x = new URL(u); return /^https?:$/.test(x.protocol) && x.hostname.indexOf('.') > 0 ? x.href : null; } catch (e) { return null; }
 }
 const host = (u) => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch (e) { return u; } };
+const descLanc = (c) => 'Compra - ' + c.nome + (c.qtd > 1 ? ' (' + c.qtd + 'x)' : '');
 const soma = (l) => l.reduce((s, c) => s + tot(c), 0);
 
 function linha(ctx, c) {
@@ -55,9 +56,20 @@ export async function click(a, t, ctx) {
   if (a === 'c-cancel') { S.cEdit = null; render(ctx); return true; }
   if (a === 'c-ok') {
     const c = S.compras.filter((x) => x.id === id)[0]; if (!c) return true;
-    c.comprado = !c.comprado; render(ctx);
-    try { await api.setCompraComprado(id, c.comprado); } catch (e) { c.comprado = !c.comprado; render(ctx); ctx.toast('Não consegui salvar. Tente de novo.'); }
-    return true;
+    if (!c.comprado && !(tot(c) > 0)) { ctx.toast('Informe um valor maior que zero para lançar no Caixa'); return true; }
+    t.disabled = true;
+    try {
+      if (!c.comprado) {
+        const l = await api.createLanc({ tipo: 'saida', cat: 'Ferramentas e materiais', desc: descLanc(c), valor: tot(c), data: ctx.dayStr(0), pago: true, compraId: c.id });
+        try { await api.setCompraComprado(id, true); } catch (e) { await api.deleteLanc(l.id); throw e; }
+        S.lanc.unshift(l); c.comprado = true; ctx.toast('Lançado no Caixa como saída de ' + ctx.brl(tot(c)));
+      } else {
+        await api.setCompraComprado(id, false);
+        await api.deleteLancDaCompra(id);
+        S.lanc = S.lanc.filter((l) => l.compraId !== id); c.comprado = false; ctx.toast('Compra desfeita e removida do Caixa');
+      }
+    } catch (e) { ctx.toast('Não consegui salvar. Tente de novo.'); }
+    render(ctx); return true;
   }
   if (a === 'c-save') {
     const box = ctx.$('[data-cf-box="' + id + '"]'); if (!box) return true;
@@ -71,7 +83,13 @@ export async function click(a, t, ctx) {
     try {
       const saved = await api.saveCompra({ id: id === 'new' ? null : id, nome, valor, qtd: Math.min(qtd, 9999), recorrente: g('rec') === '1', link });
       const old = S.compras.filter((x) => x.id === id)[0];
-      if (old) { saved.comprado = old.comprado; S.compras[S.compras.indexOf(old)] = saved; } else S.compras.push(saved);
+      if (old) {
+        saved.comprado = old.comprado; S.compras[S.compras.indexOf(old)] = saved;
+        if (old.comprado && saved.valor * saved.qtd > 0) {
+          await api.updateLancDaCompra(id, { valor: tot(saved), desc: descLanc(saved) });
+          S.lanc.forEach((l) => { if (l.compraId === id) { l.valor = tot(saved); l.desc = descLanc(saved); } });
+        }
+      } else S.compras.push(saved);
       S.cEdit = null; render(ctx); ctx.toast(id === 'new' ? 'Item adicionado' : 'Item atualizado');
     } catch (e) { t.disabled = false; ctx.toast('Não consegui salvar. Tente de novo.'); }
     return true;
