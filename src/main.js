@@ -223,8 +223,15 @@ function renderInicio() {
 }
 
 /* ---------- MAIS ---------- */
+const ICONES = {
+  valor: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
+  tabela: '<rect x="4" y="5" width="16" height="14" rx="2"/><path d="M4 10h16M10 10v9"/>',
+  compras: '<path d="M6 8h12l-1 11H7L6 8z"/><path d="M9 8V7a3 3 0 0 1 6 0v1"/>',
+  habilidades: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="0.8"/>',
+  prompts: '<path d="M5 6h14a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1h-8l-4 3v-3H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1z"/><path d="M8.5 10h7M8.5 13h4"/>',
+};
 function linkCard(v, titulo, sub) {
-  return '<button class="card linkrow" data-a="goto" data-v="' + v + '"><span style="min-width:0"><b>' + titulo + '</b><span class="muted small" style="display:block">' + sub + '</span></span><span class="muted" style="font-size:22px">›</span></button>';
+  return '<button class="card linkrow" data-a="goto" data-v="' + v + '"><span class="lkico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (ICONES[v] || '') + '</svg></span><span style="min-width:0;flex:1"><b>' + titulo + '</b><span class="muted small" style="display:block">' + sub + '</span></span><span class="muted" style="font-size:22px">›</span></button>';
 }
 function renderMais() {
   $('#v-mais').innerHTML =
