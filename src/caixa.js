@@ -38,8 +38,19 @@ export function render(ctx) {
       '<button class="xbtn" data-a="cx-del" data-id="' + l.id + '" aria-label="Apagar lançamento">✕</button></div></div></div>';
   }).join('');
 
+  const hoje = ctx.dayStr(0);
+  const abertos = S.lanc.filter((l) => !l.pago).sort((a, b) => a.data.localeCompare(b.data));
+  const bloco = (tipo, titulo, cor, btn) => {
+    const list = abertos.filter((l) => l.tipo === tipo); if (!list.length) return '';
+    return '<div style="margin-top:12px"><div class="row" style="justify-content:space-between;flex-wrap:nowrap"><b>' + titulo + '</b><b class="num" style="color:' + cor + '">' + brl(sum(list)) + '</b></div>' +
+      list.map((l) => '<div class="lrow"><div style="min-width:0"><b>' + esc(l.desc || l.cat) + '</b><div class="muted small">' + ctx.fmtDate(l.data) + (l.data < hoje ? ' · <span style="color:var(--bad)">atrasado</span>' : '') + '</div></div>' +
+        '<div class="lval"><span class="num">' + brl(l.valor) + '</span><button class="pill send" data-a="cx-toggle" data-id="' + l.id + '">' + btn + '</button></div></div>').join('') + '</div>';
+  };
+  const emAberto = abertos.length
+    ? '<div class="card" style="margin-bottom:14px;border-color:var(--bronze)"><span class="lbl" style="margin:0">Em aberto (todos os meses)</span>' + bloco('entrada', 'A receber', 'var(--ok)', 'Recebi') + bloco('saida', 'A pagar', 'var(--bad)', 'Paguei') + '</div>'
+    : '';
   ctx.$('#v-caixa').innerHTML =
-    '<h1>Fluxo de caixa</h1><p class="sub">O que entrou, o que saiu e em que você gastou.</p>' +
+    '<h1>Fluxo de caixa</h1><p class="sub">O que entrou, o que saiu e em que você gastou.</p>' + emAberto +
     '<div class="cal-head"><button class="navbtn" data-a="cx-prev" aria-label="Mês anterior">‹</button><b class="num" style="font-size:16px">' + MESES[S.cx.m] + ' ' + S.cx.y + '</b><button class="navbtn" data-a="cx-next" aria-label="Próximo mês">›</button></div>' +
     '<div class="cx-hero"><span class="lbl" style="margin:0">Saldo do mês</span><span class="num cx-saldo" style="color:' + (saldo < 0 ? 'var(--bad)' : 'var(--champ-hi)') + '">' + brl(saldo) + '</span></div>' +
     '<div class="grid2" style="margin-top:10px"><div class="card cx-box"><span class="t">Entrou</span><span class="num" style="color:var(--ok)">' + brl(entrou) + '</span></div>' +

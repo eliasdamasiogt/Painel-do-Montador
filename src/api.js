@@ -47,6 +47,7 @@ function mapBudget(r) {
     bairro: r.bairro || '',
     endereco: r.endereco || '',
     cobrado: Number(r.valor_cobrado),
+    extras: (Array.isArray(r.extras) ? r.extras : []).map((x) => ({ nome: String(x.nome || ''), valor: Number(x.valor) || 0 })),
     fotoPath: r.foto_path || null,
     fotoData: null,
     status: r.status,
@@ -247,7 +248,7 @@ export async function createBudget(userId, d) {
   }));
   const { data: o, error } = await supabase
     .from('orcamentos')
-    .insert({ cliente: d.cliente, telefone: d.tel, bairro: d.bairro, valor_cobrado: d.cobrado })
+    .insert({ cliente: d.cliente, telefone: d.tel, bairro: d.bairro, valor_cobrado: d.cobrado, extras: (d.extras || []).map((x) => ({ nome: x.nome, valor: x.valor })) })
     .select()
     .single();
   fail(error);

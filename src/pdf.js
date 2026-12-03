@@ -112,6 +112,21 @@ export async function gerarPDF({ b, nome, logo, foto }) {
     stroke(C.line); doc.line(M, y, W - M, y);
   });
 
+  // Adicionais (transporte, material...) e mão de obra
+  const ex = b.extras || [];
+  if (ex.length) {
+    const exTot = ex.reduce((t, e) => t + e.valor, 0);
+    doc.setFontSize(10);
+    const linha = (k, v, strong) => {
+      y += 7;
+      doc.setFont('helvetica', strong ? 'bold' : 'normal'); ink(strong ? C.text : C.muted);
+      doc.text(doc.splitTextToSize(k, 110)[0], M, y);
+      ink(C.text); doc.text(v, W - M, y, { align: 'right' });
+    };
+    linha('Mão de obra', brl(b.cobrado - exTot), true);
+    ex.forEach((e) => linha(e.nome, brl(e.valor), false));
+  }
+
   // Total
   y += 12;
   stroke(C.bronze); doc.setLineWidth(0.5); doc.line(M, y, W - M, y);

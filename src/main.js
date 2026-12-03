@@ -47,6 +47,7 @@ function mensagemZap(b, link) {
   const moveis = b.itens.length === 1 ? ['🧰*Móvel:* ' + mv(b.itens[0])] : ['🧰*Móveis:*'].concat(b.itens.map((i) => '• ' + mv(i)));
   return ['*Olá, ' + primeiro + '! Segue o orçamento Nº ' + String(b.n).padStart(4, '0') + (S.nome ? ' - ' + S.nome : '') + ' 😉👇*', '']
     .concat(moveis)
+    .concat((b.extras && b.extras.length) ? ['', '➕*Adicionais:*'].concat(b.extras.map((e) => '• ' + e.nome + ': ' + brl(e.valor))) : [])
     .concat(['', '💰*Valor Total:* ' + brl(b.cobrado), '', '*⏱️Previsão de Execução:* ' + fh(totalMin(b.itens)), '', '*Validade deste Orçamento: 7 dias*', '', '_Orçamento completo em PDF:_'])
     .concat(link ? [link] : [])
     .join('\n');
@@ -56,7 +57,10 @@ function prepararPDF(b) {
   if (!b._pdf) b._pdf = ensureFoto(b).then(() => gerarPDF({ b, nome: S.nome, logo: S.logo, foto: b.fotoData })).catch((e) => { b._pdf = null; throw e; });
   return b._pdf;
 }
-const emptyDraft = () => ({ cliente: '', tel: '', bairro: '', itens: [], cobrado: null });
+const emptyDraft = () => ({ cliente: '', tel: '', bairro: '', itens: [], cobrado: null, extras: [] });
+const extrasTot = (b) => (b.extras || []).reduce((x, e) => x + (e.valor || 0), 0);
+const maoObra = (b) => b.cobrado - extrasTot(b);
+const r2 = (n) => Math.round(n * 100) / 100;
 const blank = () => ({ uid: null, email: '', tema: 'artifex', logo: null, logoPath: null, nome: '', meta: 4000, custos: 0, dias: 12, hdia: 6, budgets: [], tabela: [], lanc: [], prompts: [], compras: [], habilidades: [], disp: {}, draft: emptyDraft(), osId: null });
 let S = blank();
 
@@ -148,7 +152,7 @@ function avgReal(nome) {
 }
 function results() {
   const done = S.budgets.filter((b) => b.os && b.os.fim);
-  const rates = done.map((b) => b.cobrado / (realMin(b.os) / 60)).filter(isFinite);
+  const rates = done.map((b) => maoObra(b) / (realMin(b.os) / 60)).filter(isFinite);
   const cnt = {};
   done.forEach((b) => b.os.gargalos.forEach((g) => { cnt[g] = (cnt[g] || 0) + 1; }));
   return { done, avg: rates.length ? rates.reduce((a, b) => a + b, 0) / rates.length : null, cnt };
@@ -287,16 +291,26 @@ function renderOrcar() {
     '<h2>Serviços</h2>' +
     '<div class="stack" style="gap:8px;margin-bottom:10px">' + tabelaMod.picker() + '</div>' +
     '<div class="card" id="rows" style="padding-top:4px;padding-bottom:4px"></div>' +
+    '<h2>Custos extras</h2><p class="small muted" style="margin:-4px 0 10px">Transporte, material ou outro gasto além da mão de obra. Soma no valor final do orçamento.</p>' +
+    '<div class="card stack" id="extras"></div>' +
     '<h2>Resumo</h2>' +
     '<div class="card stack"><div class="row" style="justify-content:space-between"><span class="muted">Tempo total</span><b class="num" id="o-total"></b></div>' +
     '<div class="row" style="justify-content:space-between"><span class="muted">Previsão</span><b id="o-dias"></b></div>' +
     '<div class="row" style="justify-content:space-between"><span class="muted">Preço sugerido</span><b class="num" id="o-sug"></b></div>' +
-    '<div id="o-ref"></div>' +
-    '<label class="field"><span class="lbl">Valor que vou cobrar (R$)</span><input class="in" inputmode="decimal" id="o-cob"></label>' +
-    '<div class="row" style="justify-content:space-between"><span class="muted">Valor/h neste preço</span><b class="num" id="o-eff"></b></div>' +
+    '<div id="o-ext"></div><div id="o-ref"></div>' +
+    '<label class="field"><span class="lbl">Valor total que vou cobrar (R$)</span><input class="in" inputmode="decimal" id="o-cob"></label>' +
+    '<div class="row" style="justify-content:space-between"><span class="muted">Valor/h da mão de obra</span><b class="num" id="o-eff"></b></div>' +
     '<div id="o-warn"></div>' +
     '<button class="btn block" id="gerarBtn" data-a="gerar">Gerar orçamento</button></div>';
-  drawRows(); updOrc(true); tabelaMod.fillResults(ctx);
+  drawRows(); drawExtras(); updOrc(true); tabelaMod.fillResults(ctx);
+}
+function drawExtras() {
+  const ex = S.draft.extras;
+  $('#extras').innerHTML = (ex.length ? ex.map((e, i) =>
+    '<div class="row" style="flex-wrap:nowrap;gap:8px;align-items:flex-end"><label class="field" style="flex:1;min-width:0"><span class="lbl">Descrição</span><input class="in" data-xn="' + i + '" value="' + esc(e.nome) + '" placeholder="Ex.: Transporte"></label>' +
+    '<label class="field" style="width:104px"><span class="lbl">Valor (R$)</span><input class="in" inputmode="decimal" data-xv="' + i + '" value="' + (e.valor || '') + '" placeholder="0,00"></label>' +
+    '<button class="x" style="min-height:44px;width:40px" data-a="xdel" data-i="' + i + '" aria-label="Remover custo extra">✕</button></div>').join('') : '') +
+    '<div class="row"><button class="chip" data-a="xadd" data-n="Transporte">+ Transporte</button><button class="chip" data-a="xadd" data-n="Material">+ Material</button><button class="chip" data-a="xadd" data-n="">+ Outro</button></div>';
 }
 function drawRows() {
   const d = S.draft;
@@ -311,15 +325,16 @@ function drawRows() {
     : '<p class="muted" style="margin:14px 0">Busque um móvel na tabela acima ou toque em "Outro móvel" para adicionar o primeiro serviço.</p>';
 }
 function updOrc(init) {
-  const d = S.draft, m = totalMin(d.itens), vh = hourly(), sug = round5(m / 60 * vh);
+  const d = S.draft, m = totalMin(d.itens), vh = hourly(), ext = d.extras.reduce((x, e) => x + (e.valor || 0), 0), sug = round5(m / 60 * vh) + ext;
   if (!$('#o-total')) return;
   $('#o-total').textContent = fh(m);
   const hd = S.hdia * 60, dias = hd > 0 ? Math.ceil(m / hd) : 0;
   $('#o-dias').textContent = m === 0 ? '—' : (dias <= 1 ? 'Cabe em 1 dia' : dias + ' dias de trabalho');
   $('#o-sug').textContent = brl(sug);
+  $('#o-ext').innerHTML = ext > 0 ? '<div class="row" style="justify-content:space-between"><span class="muted">Custos extras (já no total)</span><b class="num">' + brl(ext) + '</b></div>' : '';
   const cob = d.cobrado == null ? sug : d.cobrado;
   const inp = $('#o-cob'); if (init || document.activeElement !== inp) inp.value = cob;
-  const eff = m > 0 ? cob / (m / 60) : 0;
+  const eff = m > 0 ? (cob - ext) / (m / 60) : 0;
   $('#o-eff').textContent = m > 0 ? brl(eff) + '/h' : '—';
   $('#o-warn').innerHTML = (m > 0 && eff < vh * 0.95) ? '<div class="note" style="border-color:var(--bad)">Esse preço fica abaixo do seu valor-hora ideal de ' + brl(vh) + '.</div>' : '';
   const refs = d.itens.filter((i) => i.refMin != null);
@@ -362,11 +377,11 @@ async function ensureFoto(b) {
 }
 const temFotoPend = (b) => !b._fotoTry && ((b.fotoPath && !b.fotoData) || b.itens.some((i) => i.fotoPath && !i.fotoData));
 function precoInfo(b, v) {
-  const m = totalMin(b.itens), vh = hourly(), eff = m > 0 ? v / (m / 60) : 0;
+  const m = totalMin(b.itens), vh = hourly(), ext = extrasTot(b), eff = m > 0 ? (v - ext) / (m / 60) : 0;
   if (!(v > 0) || m <= 0) return '<span class="muted small">Informe um valor maior que zero.</span>';
   const ok = eff >= vh * 0.95;
-  return '<div class="row" style="justify-content:space-between"><span class="muted small">Valor/h neste preço</span><b class="num">' + brl(eff) + '/h</b></div>' +
-    '<div class="note"' + (ok ? '' : ' style="border-color:var(--bad)"') + '>' + (ok ? 'Compensa: fica em ou acima do seu valor-hora ideal de ' + brl(vh) + '.' : 'Abaixo do seu valor-hora ideal de ' + brl(vh) + '. Você ganha ' + brl(vh * m / 60 - v) + ' a menos que o ideal neste serviço.') + '</div>';
+  return '<div class="row" style="justify-content:space-between"><span class="muted small">Valor/h da mão de obra' + (ext > 0 ? ' (sem os ' + brl(ext) + ' de extras)' : '') + '</span><b class="num">' + brl(eff) + '/h</b></div>' +
+    '<div class="note"' + (ok ? '' : ' style="border-color:var(--bad)"') + '>' + (ok ? 'Compensa: fica em ou acima do seu valor-hora ideal de ' + brl(vh) + '.' : 'Abaixo do seu valor-hora ideal de ' + brl(vh) + '. Você ganha ' + brl(vh * m / 60 - (v - ext)) + ' a menos que o ideal neste serviço.') + '</div>';
 }
 function precoBox(b) {
   const s = status(b); if (s !== 'enviado' && s !== 'aprovado') return '';
@@ -386,6 +401,7 @@ function showSheet(id) {
     '<span class="lbl">Orçamento Nº ' + String(b.n).padStart(4, '0') + '</span>' +
     '<dl class="kv"><dt>Cliente</dt><dd>' + esc(b.cliente) + '</dd><dt>Bairro</dt><dd>' + esc(b.bairro || '—') + '</dd><dt>Emissão</dt><dd>' + fmtDate(b.data) + '</dd><dt>Validade</dt><dd>' + String(val.getDate()).padStart(2, '0') + '/' + String(val.getMonth() + 1).padStart(2, '0') + '</dd></dl>' +
     '<h2>Serviços</h2><div class="tw"><table><tr><th>Móvel</th><th>Serviço</th><th class="r">Tempo</th></tr>' + b.itens.map((i) => '<tr><td>' + esc(i.nome) + '</td><td>' + esc(i.tipo) + '</td><td class="r">' + fh(i.min) + '</td></tr>').join('') + '</table></div>' +
+    ((b.extras || []).length ? '<dl class="kv" style="margin-top:10px"><dt>Mão de obra</dt><dd>' + brl(maoObra(b)) + '</dd>' + b.extras.map((e) => '<dt>' + esc(e.nome) + '</dt><dd>' + brl(e.valor) + '</dd>').join('') + '</dl>' : '') +
     '<div class="tot"><span class="lbl" style="margin:0">Total</span><span class="num">' + brl(b.cobrado) + '</span></div>' +
     precoBox(b) +
     '<p class="small muted" style="margin:6px 0 0">Não incluso: frete, serviços extras durante o atendimento e avarias nas peças que impeçam a montagem.</p>' +
@@ -417,7 +433,7 @@ function renderServico() {
     '<div style="margin-top:28px"><button class="btn ghost sm del" data-a="delorc" data-id="' + b.id + '">Excluir este serviço</button></div>';
 }
 function resultHTML(b) {
-  const os = b.os, rm = realMin(os), pm = totalMin(b.itens), eff = rm > 0 ? b.cobrado / (rm / 60) : 0, vh = hourly(), pct = vh > 0 ? eff / vh : 0;
+  const os = b.os, rm = realMin(os), pm = totalMin(b.itens), eff = rm > 0 ? maoObra(b) / (rm / 60) : 0, vh = hourly(), pct = vh > 0 ? eff / vh : 0;
   const tag = pct >= 1 ? ['done', 'Acima da meta'] : (pct >= 0.9 ? ['send', 'Quase na meta'] : ['no', 'Abaixo da meta']);
   const d = rm - pm;
   return '<h2>Resultado</h2><div class="hero-rate"><span class="lbl">Valor/h que você recebeu de fato</span><span class="num">' + brl(eff) + '/h</span>' +
@@ -459,6 +475,8 @@ document.addEventListener('click', async (e) => {
   try {
     if (a === 'fechar') { if (e.target.closest('[data-stop]') && t.classList.contains('sheet-wrap')) return; $('#sheet').hidden = true; $('#sheet').innerHTML = ''; return; }
     if (a === 'logo') { $('#logoFile').click(); return; }
+    if (a === 'xadd') { S.draft.extras.push({ nome: t.dataset.n || '', valor: 0 }); drawExtras(); const ins = $$('[data-xn]'); if (ins.length) ins[ins.length - 1].focus(); return; }
+    if (a === 'xdel') { const e = S.draft.extras[+t.dataset.i]; if (e) { if (S.draft.cobrado != null) S.draft.cobrado = Math.max(0, r2(S.draft.cobrado - (e.valor || 0))); S.draft.extras.splice(+t.dataset.i, 1); drawExtras(); updOrc(true); } return; }
     if (a === 'ifoto') { S.fotoIdx = +t.dataset.i; $('#fotoFile').click(); return; }
     if (a === 'ifotodel') { const it = S.draft.itens[+t.dataset.i]; if (it) { it.foto = null; drawRows(); } return; }
     if (a === 'sair') { await api.sair(); return; }
@@ -477,9 +495,9 @@ document.addEventListener('click', async (e) => {
       if (!d.cliente.trim()) { toast('Informe o nome do cliente'); return; }
       if (!its.length) { toast('Adicione ao menos um serviço com nome e tempo'); return; }
       t.disabled = true; t.textContent = 'Salvando…';
-      const sug = round5(totalMin(its) / 60 * hourly());
+      const sug = round5(totalMin(its) / 60 * hourly()) + d.extras.reduce((x, e) => x + (e.valor || 0), 0);
       try {
-        const b = await api.createBudget(S.uid, { cliente: d.cliente.trim(), tel: d.tel, bairro: d.bairro, cobrado: d.cobrado == null ? sug : d.cobrado, itens: its.map((x) => ({ nome: x.nome.trim(), tipo: x.tipo, min: +x.min, foto: x.foto || null })) });
+        const b = await api.createBudget(S.uid, { cliente: d.cliente.trim(), tel: d.tel, bairro: d.bairro, cobrado: d.cobrado == null ? sug : d.cobrado, extras: d.extras.filter((e) => e.valor > 0).map((e) => ({ nome: (e.nome || '').trim() || 'Adicional', valor: r2(e.valor) })), itens: its.map((x) => ({ nome: x.nome.trim(), tipo: x.tipo, min: +x.min, foto: x.foto || null })) });
         S.budgets.push(b); S.draft = emptyDraft(); go('orcamentos'); showSheet(b.id);
       } catch (err) { t.disabled = false; t.textContent = 'Gerar orçamento'; toast('Não consegui salvar o orçamento. Tente de novo.'); }
       return;
@@ -624,6 +642,13 @@ document.addEventListener('input', (e) => {
   if (t.id === 'sheet-preco') {
     const bb = S.budgets.filter((x) => x.id === $('#sheet').dataset.id)[0], v = parseFloat(String(t.value).replace(',', '.'));
     if (bb) $('#preco-info').innerHTML = precoInfo(bb, v); return;
+  }
+  if (t.hasAttribute('data-xn')) { const e = S.draft.extras[+t.getAttribute('data-xn')]; if (e) e.nome = t.value; return; }
+  if (t.hasAttribute('data-xv')) {
+    const e = S.draft.extras[+t.getAttribute('data-xv')]; if (!e) return;
+    const v = Math.max(0, r2(parseFloat(String(t.value).replace(',', '.')) || 0)), delta = v - (e.valor || 0);
+    e.valor = v; if (S.draft.cobrado != null) S.draft.cobrado = Math.max(0, r2(S.draft.cobrado + delta));
+    updOrc(); return;
   }
   if (t.id === 'o-cob') { const v = parseFloat(String(t.value).replace(',', '.')); S.draft.cobrado = isNaN(v) ? null : v; updOrc(); return; }
   if (t.hasAttribute('data-f')) { const r = +t.closest('[data-r]').getAttribute('data-r'), f = t.getAttribute('data-f'); S.draft.itens[r][f] = f === 'min' ? (parseInt(t.value, 10) || 0) : t.value; updOrc(); return; }
