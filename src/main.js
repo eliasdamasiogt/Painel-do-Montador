@@ -462,6 +462,7 @@ function route() {
   const tab = TABMAP[v] || v;
   $$('[data-view]').forEach((el) => el.classList.toggle('on', el.id === 'v-' + v));
   $$('#tabs a').forEach((el) => el.classList.toggle('on', el.getAttribute('data-t') === tab));
+  const fab = $('#fab'); if (fab) fab.hidden = v === 'orcar' || v === 'servico';
   VIEWS[v]();
   if (v === 'valor' || v === 'tabela' || v === 'prompts' || v === 'compras' || v === 'habilidades') $('#v-' + v).insertAdjacentHTML('afterbegin', '<button class="linkbtn" style="text-decoration:none;padding:0 0 6px" data-a="goto" data-v="mais">‹ Mais</button>');
   renderTop(); window.scrollTo(0, 0);
