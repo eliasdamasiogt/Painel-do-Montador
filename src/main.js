@@ -57,6 +57,7 @@ function prepararPDF(b) {
   if (!b._pdf) b._pdf = ensureFoto(b).then(() => gerarPDF({ b, nome: S.nome, logo: S.logo, foto: b.fotoData })).catch((e) => { b._pdf = null; throw e; });
   return b._pdf;
 }
+const BOOT_HTML = '<div class="bootbox"><img class="bootlogo" src="/icon-192.png" width="112" height="112" alt="Painel do Montador"><span>Carregando…</span></div>';
 const emptyDraft = () => ({ cliente: '', tel: '', bairro: '', itens: [], cobrado: null, extras: [] });
 const extrasTot = (b) => (b.extras || []).reduce((x, e) => x + (e.valor || 0), 0);
 const maoObra = (b) => b.cobrado - extrasTot(b);
@@ -782,7 +783,7 @@ async function start(user) {
     show('app'); route();
   } catch (err) {
     $('#boot').innerHTML = '<div class="stack" style="text-align:center">Não consegui carregar seus dados.<button class="btn" id="retry">Tentar de novo</button></div>';
-    show('boot'); $('#retry').onclick = () => { $('#boot').textContent = 'Carregando…'; start(user); };
+    show('boot'); $('#retry').onclick = () => { $('#boot').innerHTML = BOOT_HTML; start(user); };
   }
 }
 

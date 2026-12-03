@@ -133,6 +133,11 @@ body{margin:0;min-height:100vh;-webkit-text-size-adjust:100%}
 .auth .sub{text-align:center;margin-inline:auto}
 .err{color:var(--bad);font-size:13.5px;min-height:20px;margin:0}
 .spin{display:grid;place-items:center;min-height:60vh;color:var(--muted)}
+.bootbox{display:flex;flex-direction:column;align-items:center;gap:18px;font-size:13px;letter-spacing:.14em;text-transform:uppercase}
+.bootlogo{width:112px;height:112px;border-radius:50%;animation:bootin .6s ease-out both}
+@keyframes bootin{from{opacity:0;transform:scale(.92)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.bootlogo{animation:none}}
+#auth .slot img{width:100%;height:100%;object-fit:cover;border-radius:50%}
 .linkbtn{background:none;border:0;color:var(--champ);text-decoration:underline;padding:8px 0;min-height:40px}
 
 /* garante que elementos com o atributo hidden realmente sumam */
