@@ -38,139 +38,160 @@ const fmt = (src) => (/^data:image\/png/.test(src) ? 'PNG' : 'JPEG');
 
 export async function gerarPDF({ b, nome, logo, foto }) {
   const doc = new jsPDF({ unit: 'mm', format: 'a4' });
-  const W = 210, H = 297, M = 16;
+  const W = 210, H = 297, M = 18, LIM = H - 22;
   const fill = (c) => doc.setFillColor(c[0], c[1], c[2]);
   const ink = (c) => doc.setTextColor(c[0], c[1], c[2]);
   const stroke = (c) => doc.setDrawColor(c[0], c[1], c[2]);
   const spaced = (t, x, y, cs, o) => {
     try { doc.text(t, x, y, { charSpace: cs, ...(o || {}) }); } catch (e) { doc.text(t, x, y, o); }
   };
-
-  fill(C.bg); doc.rect(0, 0, W, H, 'F');
-
-  // Cabeçalho
-  fill(C.surface); doc.rect(0, 0, W, 42, 'F');
-  stroke(C.bronze); doc.setLineWidth(0.4); doc.line(0, 42, W, 42);
-  let tx = M;
-  const lim = logo ? await loadImg(logo) : null;
-  if (lim) {
-    const s = fit(lim, 26, 26);
-    doc.addImage(logo, fmt(logo), M, 8 + (26 - s.h) / 2, s.w, s.h);
-    tx = M + 26 + 8;
-  }
-  doc.setFont('helvetica', 'bold'); doc.setFontSize(16); ink(C.champHi);
-  spaced((nome || 'Seu nome ou empresa').toUpperCase(), tx, 22, 0.8);
-  doc.setFont('helvetica', 'normal'); doc.setFontSize(9); ink(C.muted);
-  doc.text('Montagem e instalação de móveis', tx, 28.5);
-
-  // Título
-  doc.setFont('helvetica', 'bold'); doc.setFontSize(9); ink(C.bronze);
-  spaced(`ORÇAMENTO Nº ${String(b.n).padStart(4, '0')}`, M, 58, 1.2);
+  const paint = () => { fill(C.bg); doc.rect(0, 0, W, H, 'F'); };
+  const font = (w, sz, c) => { doc.setFont('helvetica', w); doc.setFontSize(sz); ink(c); };
+  const num = String(b.n).padStart(4, '0');
   const val = new Date(b.data + 'T12:00:00'); val.setDate(val.getDate() + 7);
   const vd = `${String(val.getDate()).padStart(2, '0')}/${String(val.getMonth() + 1).padStart(2, '0')}/${val.getFullYear()}`;
 
-  // Dados do cliente, com a foto do móvel à direita, sem moldura
-  const fim = foto ? await loadImg(foto) : null;
-  const ps = fim ? fit(fim, 70, 70) : null;
-  const valW = (ps ? W - M - ps.w - 6 : W - M) - (M + 28);
-  const rows = [['Cliente', b.cliente], ['Contato', b.tel || '-'], ['Bairro', b.bairro || '-'], ['Emissão', fdate(b.data)], ['Validade', vd]];
-  let y = 67;
-  doc.setFontSize(10.5);
-  rows.forEach(([k, v]) => {
-    doc.setFont('helvetica', 'normal'); ink(C.muted); doc.text(k, M, y);
-    doc.setFont('helvetica', 'bold'); ink(C.text);
-    const ls = doc.splitTextToSize(String(v), valW).slice(0, 3);
-    ls.forEach((ln, i) => doc.text(ln, M + 28, y + i * 4.6));
-    y += 7 + (ls.length - 1) * 4.6;
-  });
-  if (ps) {
-    doc.addImage(foto, fmt(foto), W - M - ps.w, 52, ps.w, ps.h);
-    y = Math.max(y, 52 + ps.h + 4);
-  }
-  y += 6;
+  paint();
 
-  // Serviços
-  doc.setFont('helvetica', 'bold'); doc.setFontSize(8.5); ink(C.champ);
-  spaced('SERVIÇOS', M, y, 1.4);
-  y += 5;
-  stroke(C.line); doc.setLineWidth(0.2); doc.line(M, y, W - M, y);
-  y += 6;
-  doc.setFontSize(8); ink(C.muted);
-  spaced('MÓVEL', M, y, 0.8); spaced('SERVIÇO', M + 82, y, 0.8); spaced('TEMPO', W - M, y, 0.8, { align: 'right' });
-  y += 3;
-  doc.line(M, y, W - M, y);
-  doc.setFontSize(10);
-  b.itens.forEach((i) => {
-    y += 7;
-    doc.setFont('helvetica', 'bold'); ink(C.text);
-    const nm = doc.splitTextToSize(i.nome, 76);
-    doc.text(nm[0], M, y);
-    doc.setFont('helvetica', 'normal'); ink(C.muted);
-    doc.text(i.tipo, M + 82, y);
-    ink(C.text); doc.text(fh(i.min), W - M, y, { align: 'right' });
-    y += 3;
-    stroke(C.line); doc.line(M, y, W - M, y);
+  // Cabeçalho
+  fill(C.surface); doc.rect(0, 0, W, 48, 'F');
+  stroke(C.bronze); doc.setLineWidth(0.5); doc.line(0, 48, W, 48);
+  let tx = M;
+  const lim = logo ? await loadImg(logo) : null;
+  if (lim) {
+    const s2 = fit(lim, 30, 30);
+    doc.addImage(logo, fmt(logo), M, 9 + (30 - s2.h) / 2, s2.w, s2.h);
+    tx = M + 30 + 8;
+  }
+  const maxNome = W - M - 52 - tx;
+  let nm = (nome || 'Seu nome ou empresa').toUpperCase(), fs = 19;
+  font('bold', fs, C.champHi);
+  while (fs > 12 && doc.getTextWidth(nm) + nm.length * 0.8 > maxNome) { fs -= 1; doc.setFontSize(fs); }
+  spaced(nm, tx, 25, 0.8);
+  font('normal', 10.5, C.muted);
+  doc.text('Montagem e instalação de móveis', tx, 32.5);
+  font('bold', 8.5, C.bronze); spaced('ORÇAMENTO', W - M, 20, 1.6, { align: 'right' });
+  font('bold', 24, C.champHi); doc.text('Nº ' + num, W - M, 31, { align: 'right' });
+
+  // Dados do cliente
+  let y = 58;
+  const pad = 7, colR = W / 2 + 14;
+  font('bold', 15, C.text);
+  const nl = doc.splitTextToSize(String(b.cliente), 90).slice(0, 2);
+  const hL = 8 + 7 + nl.length * 6.5 + 4 + 2 * 6.4 + 4;
+  const hP = Math.max(hL, 42);
+  fill(C.surface); stroke(C.line); doc.setLineWidth(0.3);
+  doc.roundedRect(M, y, W - M * 2, hP, 2.5, 2.5, 'FD');
+  let yy = y + 9;
+  font('bold', 8, C.muted); spaced('CLIENTE', M + pad, yy, 1.4);
+  yy += 7.5; font('bold', 15, C.text);
+  nl.forEach((ln, i) => doc.text(ln, M + pad, yy + i * 6.5));
+  yy += (nl.length - 1) * 6.5 + 8;
+  [['Contato', b.tel || '-'], ['Bairro', b.bairro || '-']].forEach(([k, v]) => {
+    font('normal', 10.5, C.muted); doc.text(k, M + pad, yy);
+    font('bold', 11.5, C.text); doc.text(doc.splitTextToSize(String(v), 60)[0], M + pad + 22, yy);
+    yy += 6.4;
   });
+  stroke(C.line); doc.line(colR - 8, y + 8, colR - 8, y + hP - 8);
+  font('bold', 8, C.muted); spaced('EMISSÃO', colR, y + 9, 1.4);
+  font('bold', 14, C.text); doc.text(fdate(b.data), colR, y + 17);
+  font('bold', 8, C.muted); spaced('VALIDADE', colR, y + 28, 1.4);
+  font('bold', 14, C.text); doc.text(vd, colR, y + 36);
+  y += hP + 10;
+
+  const ensure = (h) => { if (y + h > LIM) { doc.addPage(); paint(); y = 22; } };
+
+  // Serviços (cada móvel com a sua foto)
+  const itens = b.itens.map((i) => ({ ...i }));
+  if (foto && !itens.some((i) => i.fotoData) && itens.length) itens[0].fotoData = foto;
+  for (const it of itens) it.im = it.fotoData ? await loadImg(it.fotoData) : null;
+  const nFoto = itens.filter((i) => i.im).length;
+  const ph = nFoto === 0 ? 0 : (itens.length === 1 ? 64 : (itens.length === 2 ? 56 : 46));
+
+  font('bold', 9, C.champ); spaced('SERVIÇOS', M, y, 1.6);
+  y += 4; stroke(C.line); doc.setLineWidth(0.3); doc.line(M, y, W - M, y);
+  y += 7;
+
+  for (const it of itens) {
+    const tem = !!it.im;
+    const cardH = tem ? Math.max(ph + 10, 62) : 24;
+    ensure(cardH + 6);
+    fill(C.surface); stroke(C.line); doc.setLineWidth(0.3);
+    doc.roundedRect(M, y, W - M * 2, cardH, 2.5, 2.5, 'FD');
+    if (tem) {
+      const py = y + (cardH - ph) / 2;
+      fill(C.bg); doc.rect(M + 5, py, ph, ph, 'F');
+      const f = fit(it.im, ph, ph);
+      doc.addImage(it.fotoData, fmt(it.fotoData), M + 5 + (ph - f.w) / 2, py + (ph - f.h) / 2, f.w, f.h);
+      const x = M + 5 + ph + 9, wv = W - M - 6 - x;
+      font('bold', 8, C.muted); spaced('MÓVEL', x, y + 12, 1.4);
+      font('bold', 14, C.text);
+      const ls = doc.splitTextToSize(it.nome, wv).slice(0, 3);
+      ls.forEach((ln, k) => doc.text(ln, x, y + 20 + k * 6.6));
+      let yb = y + 20 + ls.length * 6.6 + 5;
+      font('bold', 8, C.muted); spaced('SERVIÇO', x, yb, 1.4);
+      font('normal', 12, C.text); doc.text(it.tipo, x, yb + 6.5);
+      yb += 17;
+      font('bold', 8, C.muted); spaced('TEMPO ESTIMADO', x, yb, 1.4);
+      font('bold', 14, C.champHi); doc.text(fh(it.min), x, yb + 7);
+    } else {
+      font('bold', 13, C.text);
+      const ls = doc.splitTextToSize(it.nome, 100).slice(0, 2);
+      ls.forEach((ln, k) => doc.text(ln, M + 6, y + 10 + k * 6));
+      font('normal', 10.5, C.muted); doc.text(it.tipo, M + 6, y + 10 + (ls.length - 1) * 6 + 6.5);
+      font('bold', 8, C.muted); spaced('TEMPO', W - M - 6, y + 9, 1.4, { align: 'right' });
+      font('bold', 14, C.champHi); doc.text(fh(it.min), W - M - 6, y + 17, { align: 'right' });
+    }
+    y += cardH + 5;
+  }
 
   // Adicionais (transporte, material...) e mão de obra
   const ex = b.extras || [];
   if (ex.length) {
     const exTot = ex.reduce((t, e) => t + e.valor, 0);
-    doc.setFontSize(10);
-    const linha = (k, v, strong) => {
-      y += 7;
-      doc.setFont('helvetica', strong ? 'bold' : 'normal'); ink(strong ? C.text : C.muted);
-      doc.text(doc.splitTextToSize(k, 110)[0], M, y);
-      ink(C.text); doc.text(v, W - M, y, { align: 'right' });
-    };
-    linha('Mão de obra', brl(b.cobrado - exTot), true);
-    ex.forEach((e) => linha(e.nome, brl(e.valor), false));
+    const rows = [['Mão de obra', b.cobrado - exTot, true]].concat(ex.map((e) => [e.nome, e.valor, false]));
+    ensure(rows.length * 9 + 14);
+    y += 3;
+    font('bold', 9, C.champ); spaced('VALORES', M, y, 1.6);
+    y += 4; stroke(C.line); doc.setLineWidth(0.3); doc.line(M, y, W - M, y);
+    rows.forEach(([k, v, st]) => {
+      y += 8.5;
+      font(st ? 'bold' : 'normal', 11.5, st ? C.text : C.muted);
+      doc.text(doc.splitTextToSize(k, 120)[0], M, y);
+      font('bold', 11.5, C.text); doc.text(brl(v), W - M, y, { align: 'right' });
+      stroke(C.line); doc.line(M, y + 3, W - M, y + 3);
+    });
+    y += 6;
   }
 
   // Total
-  y += 12;
-  stroke(C.bronze); doc.setLineWidth(0.5); doc.line(M, y, W - M, y);
-  y += 12;
-  doc.setFont('helvetica', 'bold'); doc.setFontSize(9); ink(C.muted);
-  spaced('TOTAL', M, y, 1.4);
-  doc.setFontSize(26); ink(C.champHi);
-  doc.text(brl(b.cobrado), W - M, y + 1, { align: 'right' });
-  y += 14;
-  doc.setFont('helvetica', 'normal'); doc.setFontSize(9); ink(C.muted);
-  doc.text(`Tempo estimado de execução: ${fh(b.itens.reduce((s, i) => s + i.min, 0))}`, M, y);
+  ensure(42);
+  y += 2;
+  fill(C.surface); stroke(C.bronze); doc.setLineWidth(0.7);
+  doc.roundedRect(M, y, W - M * 2, 36, 2.5, 2.5, 'FD');
+  font('bold', 9, C.muted); spaced('TOTAL', M + 8, y + 13, 1.8);
+  font('normal', 10.5, C.muted);
+  doc.text('Tempo estimado de execução: ' + fh(b.itens.reduce((t, i) => t + i.min, 0)), M + 8, y + 26);
+  font('bold', 34, C.champHi); doc.text(brl(b.cobrado), W - M - 8, y + 24, { align: 'right' });
+  y += 36 + 10;
 
-  // Fotos dos móveis (uma por item que tiver foto), em grade de 2 colunas
-  const comFoto = b.itens.filter((i) => i.fotoData);
-  const LIM = H - 34;
-  const novaPagina = () => { doc.addPage(); fill(C.bg); doc.rect(0, 0, W, H, 'F'); return 20; };
-  if (comFoto.length) {
-    y += 14;
-    if (y + 20 > LIM) y = novaPagina();
-    doc.setFont('helvetica', 'bold'); doc.setFontSize(8.5); ink(C.champ);
-    spaced(comFoto.length > 1 ? 'FOTOS DOS MÓVEIS' : 'FOTO DO MÓVEL', M, y, 1.4);
-    y += 4;
-    stroke(C.line); doc.setLineWidth(0.2); doc.line(M, y, W - M, y);
-    y += 6;
-    const cw = (W - M * 2 - 8) / 2, ch = 62, rh = ch + 12;
-    for (let k = 0; k < comFoto.length; k += 2) {
-      if (y + rh > LIM) y = novaPagina();
-      for (let c = 0; c < 2 && k + c < comFoto.length; c++) {
-        const it = comFoto[k + c], im = await loadImg(it.fotoData), x = M + c * (cw + 8);
-        if (im) { const f = fit(im, cw, ch); doc.addImage(it.fotoData, fmt(it.fotoData), x, y + (ch - f.h) / 2, f.w, f.h); }
-        doc.setFont('helvetica', 'bold'); doc.setFontSize(9); ink(C.text);
-        doc.text(doc.splitTextToSize(it.nome, cw)[0], x, y + ch + 6);
-      }
-      y += rh;
-    }
-  }
+  // Observações
+  const obs = ['Não incluso: frete, serviços extras durante o atendimento e avarias nas peças que impeçam a montagem.', 'Orçamento válido por 7 dias, até ' + vd + '.'];
+  font('normal', 10, C.muted);
+  const linhas = obs.map((o) => doc.splitTextToSize('•  ' + o, W - M * 2));
+  ensure(10 + linhas.reduce((t, l) => t + l.length * 5, 0) + 4);
+  font('bold', 9, C.champ); spaced('OBSERVAÇÕES', M, y, 1.6);
+  y += 7; font('normal', 10, C.muted);
+  linhas.forEach((l) => { doc.text(l, M, y); y += l.length * 5 + 1.5; });
 
   // Rodapé em todas as páginas
-  const nota = doc.splitTextToSize('Não incluso: frete, serviços extras durante o atendimento e avarias nas peças que impeçam a montagem. Orçamento válido por 7 dias.', W - M * 2);
-  for (let p = 1; p <= doc.getNumberOfPages(); p++) {
+  const total = doc.getNumberOfPages();
+  for (let p = 1; p <= total; p++) {
     doc.setPage(p);
-    doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5); ink(C.muted);
-    doc.text(nota, M, H - 22);
-    stroke(C.bronze); doc.setLineWidth(0.4); doc.line(M, H - 28, W - M, H - 28);
+    stroke(C.bronze); doc.setLineWidth(0.4); doc.line(M, H - 17, W - M, H - 17);
+    font('normal', 8.5, C.muted);
+    doc.text((nome || '') + '  ·  Orçamento Nº ' + num, M, H - 10.5);
+    doc.text('Página ' + p + ' de ' + total, W - M, H - 10.5, { align: 'right' });
   }
 
   return doc.output('blob');

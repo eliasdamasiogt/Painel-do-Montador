@@ -19,7 +19,7 @@ export function render(ctx) {
   const S = ctx.S, esc = ctx.esc, brl = ctx.brl, f = S.cxForm, key = ym(S.cx.y, S.cx.m);
   const mes = S.lanc.filter((l) => l.data.slice(0, 7) === key);
   const entrou = sum(mes.filter((l) => l.tipo === 'entrada' && l.pago)), saiu = sum(mes.filter((l) => l.tipo === 'saida' && l.pago));
-  const aReceber = sum(mes.filter((l) => l.tipo === 'entrada' && !l.pago)), aPagar = sum(mes.filter((l) => l.tipo === 'saida' && !l.pago));
+  const aReceber = sum(S.lanc.filter((l) => l.tipo === 'entrada' && !l.pago)), aPagar = sum(S.lanc.filter((l) => l.tipo === 'saida' && !l.pago));
   const saldo = entrou - saiu;
   const saidas = mes.filter((l) => l.tipo === 'saida'), totSaidas = sum(saidas);
   const porCat = {}; saidas.forEach((l) => { porCat[l.cat] = (porCat[l.cat] || 0) + l.valor; });
