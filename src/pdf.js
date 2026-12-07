@@ -43,6 +43,7 @@ export async function gerarPDF({ b, nome, logo, foto }) {
   const ink = (c) => doc.setTextColor(c[0], c[1], c[2]);
   const stroke = (c) => doc.setDrawColor(c[0], c[1], c[2]);
   const spaced = (t, x, y, cs, o) => {
+    if (o && o.align === 'right') { x -= doc.getTextWidth(t) + cs * (t.length - 1); o = { ...o, align: 'left' }; }
     try { doc.text(t, x, y, { charSpace: cs, ...(o || {}) }); } catch (e) { doc.text(t, x, y, o); }
   };
   const paint = () => { fill(C.bg); doc.rect(0, 0, W, H, 'F'); };
@@ -70,7 +71,8 @@ export async function gerarPDF({ b, nome, logo, foto }) {
   spaced(nm, tx, 25, 0.8);
   font('normal', 10.5, C.muted);
   doc.text('Montagem e instalação de móveis', tx, 32.5);
-  font('bold', 8.5, C.bronze); spaced('ORÇAMENTO', W - M, 20, 1.6, { align: 'right' });
+  const ehFinal = b.valorOriginal != null && (b.extras || []).some((e) => e.peca);
+  font('bold', 8.5, C.bronze); spaced(ehFinal ? 'ORÇAMENTO FINAL' : 'ORÇAMENTO', W - M, 20, 1.6, { align: 'right' });
   font('bold', 24, C.champHi); doc.text('Nº ' + num, W - M, 31, { align: 'right' });
 
   // Dados do cliente
@@ -149,15 +151,25 @@ export async function gerarPDF({ b, nome, logo, foto }) {
   const ex = b.extras || [];
   if (ex.length) {
     const exTot = ex.reduce((t, e) => t + e.valor, 0);
-    const rows = [['Mão de obra', b.cobrado - exTot, true]].concat(ex.map((e) => [e.nome, e.valor, false]));
+    const pecasF = ex.filter((e) => e.peca);
+    let rows;
+    if (ehFinal) {
+      rows = [['Orçamento original', b.valorOriginal, 'strong']];
+      rows.push(['Itens adicionais utilizados', null, 'head']);
+      pecasF.forEach((e) => rows.push([e.nome.replace(/ \(\d+ un\)$/, ''), e.valor, 'item', e.qtd + ' un × ' + brl(e.unit || 0)]));
+    } else {
+      rows = [['Mão de obra', b.cobrado - exTot, 'strong']].concat(ex.map((e) => [e.nome, e.valor, 'item']));
+    }
     ensure(rows.length * 9 + 14);
     y += 3;
     font('bold', 9, C.champ); spaced('VALORES', M, y, 1.6);
     y += 4; stroke(C.line); doc.setLineWidth(0.3); doc.line(M, y, W - M, y);
-    rows.forEach(([k, v, st]) => {
+    rows.forEach(([k, v, kind, det]) => {
       y += 8.5;
-      font(st ? 'bold' : 'normal', 11.5, st ? C.text : C.muted);
-      doc.text(doc.splitTextToSize(k, 120)[0], M, y);
+      if (kind === 'head') { font('bold', 8.5, C.champ); spaced(k.toUpperCase(), M, y, 1.2); return; }
+      font(kind === 'strong' ? 'bold' : 'normal', 11.5, kind === 'strong' ? C.text : C.muted);
+      doc.text(doc.splitTextToSize(k, 90)[0], M, y);
+      if (det) { font('normal', 10, C.muted); doc.text(det, M + 100, y); }
       font('bold', 11.5, C.text); doc.text(brl(v), W - M, y, { align: 'right' });
       stroke(C.line); doc.line(M, y + 3, W - M, y + 3);
     });
@@ -176,7 +188,7 @@ export async function gerarPDF({ b, nome, logo, foto }) {
   y += 36 + 10;
 
   // Observações
-  const obs = ['Não incluso: frete, serviços extras durante o atendimento e avarias nas peças que impeçam a montagem.', 'Orçamento válido por 7 dias, até ' + vd + '.'];
+  const obs = ['Não incluso: frete, serviços extras durante o atendimento e avarias nas peças que impeçam a montagem.', ehFinal ? 'Orçamento final do serviço realizado, incluindo os itens adicionais utilizados.' : 'Orçamento válido por 7 dias, até ' + vd + '.'];
   font('normal', 10, C.muted);
   const linhas = obs.map((o) => doc.splitTextToSize('•  ' + o, W - M * 2));
   ensure(10 + linhas.reduce((t, l) => t + l.length * 5, 0) + 4);

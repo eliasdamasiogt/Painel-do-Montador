@@ -23,6 +23,7 @@ function mapOS(o) {
     tools: o.ferramentas || {},
     extras: o.ferramenta_extra || '',
     gargalos: o.gargalos || [],
+    pecas: (Array.isArray(o.pecas) ? o.pecas : []).map((x) => ({ id: x.id || crypto.randomUUID(), nome: String(x.nome || ''), qtd: Number(x.qtd) || 1, valor: Number(x.valor) || 0 })),
     fim: o.finalizada_em ? Date.parse(o.finalizada_em) : null,
     itens: (o.os_itens || []).slice().sort(byOrdem).map((i) => ({
       id: i.id,
@@ -47,7 +48,8 @@ function mapBudget(r) {
     bairro: r.bairro || '',
     endereco: r.endereco || '',
     cobrado: Number(r.valor_cobrado),
-    extras: (Array.isArray(r.extras) ? r.extras : []).map((x) => ({ nome: String(x.nome || ''), valor: Number(x.valor) || 0 })),
+    extras: (Array.isArray(r.extras) ? r.extras : []).map((x) => ({ nome: String(x.nome || ''), valor: Number(x.valor) || 0, peca: !!x.peca, qtd: x.qtd || null, unit: x.unit != null ? Number(x.unit) : null })),
+    valorOriginal: r.valor_original != null ? Number(r.valor_original) : null,
     fotoPath: r.foto_path || null,
     fotoData: null,
     status: r.status,
@@ -101,15 +103,16 @@ export async function loadAll(userId) {
     .select('*, orcamento_itens(*), ordens_servico(*, os_itens(*))')
     .order('numero', { ascending: false });
   fail(e2);
-  const [tb, lc, dp, pr, cp, hb] = await Promise.all([
+  const [tb, lc, dp, pr, cp, hb, pc] = await Promise.all([
     supabase.from('tabela_referencia').select('*').order('grupo', { ascending: true }).order('ordem', { ascending: true }),
     supabase.from('lancamentos').select('*').order('data', { ascending: false }).order('created_at', { ascending: false }),
     supabase.from('disponibilidade').select('*'),
     supabase.from('prompts').select('*').order('ordem', { ascending: true }).order('created_at', { ascending: true }),
     supabase.from('compras').select('*').order('created_at', { ascending: true }),
     supabase.from('habilidades').select('*').order('created_at', { ascending: true }),
+    supabase.from('pecas_catalogo').select('*').order('created_at', { ascending: true }),
   ]);
-  fail(tb.error); fail(lc.error); fail(dp.error); fail(pr.error); fail(cp.error); fail(hb.error);
+  fail(tb.error); fail(lc.error); fail(dp.error); fail(pr.error); fail(cp.error); fail(hb.error); fail(pc.error);
   let logo = null;
   if (p.logo_path) {
     try { logo = await downloadAsDataUrl(p.logo_path); } catch (e) { logo = null; }
@@ -124,12 +127,14 @@ export async function loadAll(userId) {
       custos: Number(p.custos_mensais),
       dias: Number(p.dias_mes),
       hdia: Number(p.horas_dia),
+      linkAval: p.link_avaliacao || '',
     },
     logo,
     budgets: rows.map(mapBudget),
     tabela: tb.data.map(mapRef),
     lanc: lc.data.map(mapLanc),
     prompts: pr.data.map((r) => ({ id: r.id, titulo: r.titulo, texto: r.texto, ordem: r.ordem })),
+    catalogo: pc.data.map((r) => ({ id: r.id, nome: r.nome, valor: Number(r.valor) })),
     compras: cp.data.map(mapCompra),
     habilidades: hb.data.map(mapHab),
     disp: Object.fromEntries(dp.data.map((r) => [r.data, { status: r.status, nota: r.nota || '' }])),
@@ -156,11 +161,11 @@ export async function deleteRef(id) {
 
 /* ---------- fluxo de caixa ---------- */
 function mapLanc(r) {
-  return { id: r.id, tipo: r.tipo, cat: r.categoria, desc: r.descricao || '', valor: Number(r.valor), data: r.data, pago: !!r.pago, orcId: r.orcamento_id || null, compraId: r.compra_id || null };
+  return { id: r.id, tipo: r.tipo, cat: r.categoria, desc: r.descricao || '', valor: Number(r.valor), data: r.data, pago: !!r.pago, orcId: r.orcamento_id || null, compraId: r.compra_id || null, gastoOrcId: r.gasto_orc_id || null };
 }
 export async function createLanc(l) {
   const { data, error } = await supabase.from('lancamentos')
-    .insert({ tipo: l.tipo, categoria: l.cat, descricao: l.desc || '', valor: l.valor, data: l.data, pago: l.pago, orcamento_id: l.orcId || null, compra_id: l.compraId || null })
+    .insert({ tipo: l.tipo, categoria: l.cat, descricao: l.desc || '', valor: l.valor, data: l.data, pago: l.pago, orcamento_id: l.orcId || null, compra_id: l.compraId || null, gasto_orc_id: l.gastoOrcId || null })
     .select().single();
   fail(error); return mapLanc(data);
 }
@@ -233,6 +238,7 @@ export async function saveProfile(userId, v) {
   if ('dias' in v) patch.dias_mes = v.dias;
   if ('hdia' in v) patch.horas_dia = v.hdia;
   if ('tema' in v) patch.tema = v.tema;
+  if ('linkAval' in v) patch.link_avaliacao = v.linkAval || null;
   if ('logoPath' in v) patch.logo_path = v.logoPath;
   const { error } = await supabase.from('profiles').update(patch).eq('id', userId);
   fail(error);
@@ -298,6 +304,7 @@ export async function updateOS(osId, v) {
   if ('tools' in v) patch.ferramentas = v.tools;
   if ('extras' in v) patch.ferramenta_extra = v.extras;
   if ('gargalos' in v) patch.gargalos = v.gargalos;
+  if ('pecas' in v) patch.pecas = v.pecas.map((x) => ({ id: x.id, nome: x.nome, qtd: x.qtd, valor: x.valor }));
   if ('fim' in v) patch.finalizada_em = v.fim ? new Date(v.fim).toISOString() : null;
   const { error } = await supabase.from('ordens_servico').update(patch).eq('id', osId);
   fail(error);
@@ -396,5 +403,27 @@ export async function patchHab(id, patch) {
 }
 export async function deleteHab(id) {
   const { error } = await supabase.from('habilidades').delete().eq('id', id);
+  fail(error);
+}
+
+/* ---------- peças (lista pronta) e fechamento da OS ---------- */
+export async function saveCatalogo(row) {
+  const body = { nome: row.nome, valor: row.valor };
+  if (row.id) {
+    const { data, error } = await supabase.from('pecas_catalogo').update(body).eq('id', row.id).select().single();
+    fail(error); return { id: data.id, nome: data.nome, valor: Number(data.valor) };
+  }
+  const { data, error } = await supabase.from('pecas_catalogo').insert(body).select().single();
+  fail(error); return { id: data.id, nome: data.nome, valor: Number(data.valor) };
+}
+export async function deleteCatalogo(id) {
+  const { error } = await supabase.from('pecas_catalogo').delete().eq('id', id);
+  fail(error);
+}
+export async function fecharOrcamento(id, v) {
+  const { error } = await supabase.from('orcamentos').update({
+    valor_cobrado: v.cobrado, valor_original: v.valorOriginal,
+    extras: v.extras.map((x) => ({ nome: x.nome, valor: x.valor, peca: !!x.peca, qtd: x.qtd || null, unit: x.unit != null ? x.unit : null })),
+  }).eq('id', id);
   fail(error);
 }
