@@ -103,7 +103,7 @@ export async function loadAll(userId) {
     .select('*, orcamento_itens(*), ordens_servico(*, os_itens(*))')
     .order('numero', { ascending: false });
   fail(e2);
-  const [tb, lc, dp, pr, cp, hb, pc] = await Promise.all([
+  const [tb, lc, dp, pr, cp, hb, pc, fn] = await Promise.all([
     supabase.from('tabela_referencia').select('*').order('grupo', { ascending: true }).order('ordem', { ascending: true }),
     supabase.from('lancamentos').select('*').order('data', { ascending: false }).order('created_at', { ascending: false }),
     supabase.from('disponibilidade').select('*'),
@@ -111,8 +111,9 @@ export async function loadAll(userId) {
     supabase.from('compras').select('*').order('created_at', { ascending: true }),
     supabase.from('habilidades').select('*').order('created_at', { ascending: true }),
     supabase.from('pecas_catalogo').select('*').order('created_at', { ascending: true }),
+    supabase.from('funil_acoes').select('*'),
   ]);
-  fail(tb.error); fail(lc.error); fail(dp.error); fail(pr.error); fail(cp.error); fail(hb.error); fail(pc.error);
+  fail(tb.error); fail(lc.error); fail(dp.error); fail(pr.error); fail(cp.error); fail(hb.error); fail(pc.error); fail(fn.error);
   let logo = null;
   if (p.logo_path) {
     try { logo = await downloadAsDataUrl(p.logo_path); } catch (e) { logo = null; }
@@ -137,6 +138,7 @@ export async function loadAll(userId) {
     catalogo: pc.data.map((r) => ({ id: r.id, nome: r.nome, valor: Number(r.valor) })),
     compras: cp.data.map(mapCompra),
     habilidades: hb.data.map(mapHab),
+    funil: fn.data.map(mapFunil),
     disp: Object.fromEntries(dp.data.map((r) => [r.data, { status: r.status, nota: r.nota || '' }])),
   };
 }
@@ -426,4 +428,11 @@ export async function fecharOrcamento(id, v) {
     extras: v.extras.map((x) => ({ nome: x.nome, valor: x.valor, peca: !!x.peca, qtd: x.qtd || null, unit: x.unit != null ? x.unit : null })),
   }).eq('id', id);
   fail(error);
+}
+
+/* ---------- funil de clientes ---------- */
+const mapFunil = (r) => ({ id: r.id, orcId: r.orcamento_id, etapa: r.etapa, resultado: r.resultado });
+export async function saveFunil(orcId, etapa, resultado) {
+  const { data, error } = await supabase.from('funil_acoes').upsert({ orcamento_id: orcId, etapa, resultado, feito_em: new Date().toISOString() }, { onConflict: 'orcamento_id,etapa' }).select().single();
+  fail(error); return mapFunil(data);
 }

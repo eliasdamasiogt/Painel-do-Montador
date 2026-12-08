@@ -9,6 +9,7 @@ import * as agendaMod from './agenda.js';
 import * as promptsMod from './prompts.js';
 import * as comprasMod from './compras.js';
 import * as habMod from './habilidades.js';
+import * as funilMod from './funil.js';
 
 const $ = (s, r) => (r || document).querySelector(s);
 const $$ = (s, r) => Array.prototype.slice.call((r || document).querySelectorAll(s));
@@ -63,7 +64,7 @@ const emptyDraft = () => ({ cliente: '', tel: '', bairro: '', itens: [], cobrado
 const extrasTot = (b) => (b.extras || []).reduce((x, e) => x + (e.valor || 0), 0);
 const maoObra = (b) => b.cobrado - extrasTot(b);
 const r2 = (n) => Math.round(n * 100) / 100;
-const blank = () => ({ uid: null, email: '', tema: 'artifex', logo: null, logoPath: null, nome: '', meta: 4000, custos: 0, dias: 12, hdia: 6, budgets: [], tabela: [], lanc: [], catalogo: [], linkAval: '', gForm: { desc: '', cat: 'Alimentação' }, catOpen: false, prompts: [], compras: [], habilidades: [], disp: {}, draft: emptyDraft(), osId: null });
+const blank = () => ({ uid: null, email: '', tema: 'artifex', logo: null, logoPath: null, nome: '', meta: 4000, custos: 0, dias: 12, hdia: 6, budgets: [], tabela: [], lanc: [], catalogo: [], linkAval: '', gForm: { desc: '', cat: 'Alimentação' }, catOpen: false, prompts: [], compras: [], habilidades: [], funil: [], disp: {}, draft: emptyDraft(), osId: null });
 let S = blank();
 
 /* ---------- utilidades ---------- */
@@ -205,6 +206,10 @@ function showRecusa(id) {
 }
 
 /* ---------- INÍCIO ---------- */
+function funilAviso() {
+  const n = funilMod.pendentesHoje(S, dayStr(0)).length; if (!n) return '';
+  return '<button class="card linkrow" style="margin-top:14px;border-color:var(--accent)" data-a="goto" data-v="funil"><span style="min-width:0;flex:1"><b>' + n + (n === 1 ? ' contato de cliente para fazer' : ' contatos de clientes para fazer') + '</b><span class="muted small" style="display:block">Retornos, agradecimentos e pedidos de indicação com mensagem pronta</span></span><span class="muted" style="font-size:22px">›</span></button>';
+}
 function renderInicio() {
   const R = results();
   const env = S.budgets.filter((b) => status(b) === 'enviado').length;
@@ -220,6 +225,7 @@ function renderInicio() {
     '<div class="row"><button class="btn sm" data-a="goto" data-v="orcar">+ Novo orçamento</button><button class="btn ghost sm" data-a="goto" data-v="caixa">Lançar gasto</button></div>' +
     '<div class="stats"><div><span class="num">' + env + '</span><span class="t">aguardando resposta</span></div><div><span class="num">' + ag.length + '</span><span class="t">serviços agendados</span></div><div><span class="num">' + avg + '</span><span class="t">valor/h real médio</span></div></div>' +
     (diff ? '<p class="small muted" style="margin:6px 0 0">Média dos serviços concluídos: ' + diff + '.</p>' : '') +
+    funilAviso() +
     '<h2>Próximo serviço</h2>' +
     (prox ? '<div class="card stack"><div class="row" style="justify-content:space-between;flex-wrap:nowrap"><div style="min-width:0"><b>' + esc(prox.cliente) + '</b><div class="muted small">' + esc(curto(prox.bairro)) + ' · ' + prox.os.itens.length + ' serviços · previsto ' + fh(totalMin(prox.itens)) + '</div></div><span class="pill app">' + fmtDate(prox.os.data) + '</span></div><button class="btn" data-a="openos" data-id="' + prox.id + '">Abrir ordem de serviço</button></div>'
       : '<div class="card muted">Nenhum serviço agendado. Aprove um orçamento para gerar a ordem de serviço.</div>') +
@@ -233,6 +239,7 @@ const ICONES = {
   valor: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
   tabela: '<rect x="4" y="5" width="16" height="14" rx="2"/><path d="M4 10h16M10 10v9"/>',
   compras: '<path d="M6 8h12l-1 11H7L6 8z"/><path d="M9 8V7a3 3 0 0 1 6 0v1"/>',
+  funil: '<path d="M3 5h18l-7 8v6l-4 2v-8z"/>',
   habilidades: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="0.8"/>',
   prompts: '<path d="M5 6h14a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1h-8l-4 3v-3H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1z"/><path d="M8.5 10h7M8.5 13h4"/>',
 };
@@ -242,7 +249,7 @@ function linkCard(v, titulo, sub) {
 function renderMais() {
   $('#v-mais').innerHTML =
     '<h1>Mais</h1><p class="sub">Ajustes e ferramentas de apoio.</p>' +
-    '<div class="stack">' + linkCard('valor', 'Valor-hora', 'Quanto você precisa cobrar por hora') + linkCard('tabela', 'Tabela de referência', 'Preços médios do mercado por móvel') + linkCard('compras', 'Compras e investimentos', 'Ferramentas, insumos e quanto de capital preciso') + linkCard('habilidades', 'Habilidades', 'Pontos fracos para estudar, com links de aulas') + linkCard('prompts', 'Prompts', 'Textos prontos para copiar e usar na sua IA') + '</div>' +
+    '<div class="stack">' + linkCard('valor', 'Valor-hora', 'Quanto você precisa cobrar por hora') + linkCard('tabela', 'Tabela de referência', 'Preços médios do mercado por móvel') + linkCard('compras', 'Compras e investimentos', 'Ferramentas, insumos e quanto de capital preciso') + linkCard('funil', 'Funil de clientes', 'Follow-ups, avaliação, indicação e retorno') + linkCard('habilidades', 'Habilidades', 'Pontos fracos para estudar, com links de aulas') + linkCard('prompts', 'Prompts', 'Textos prontos para copiar e usar na sua IA') + '</div>' +
     '<h2>Sua marca</h2>' +
     '<div class="card row" style="flex-wrap:nowrap;align-items:center"><button class="slot big" data-a="logo" aria-label="Enviar sua logo">' + logoHTML(true) + '</button><label class="field" style="flex:1"><span class="lbl">Nome no orçamento</span><input class="in" id="nome" value="' + esc(S.nome) + '" placeholder="Seu nome ou empresa"></label></div>' +
     '<p class="small muted" style="margin:8px 2px 0">A logo e o nome aparecem no cabeçalho e no PDF do orçamento.</p>' +
@@ -509,14 +516,14 @@ function resultHTML(b) {
 /* ---------- roteamento ---------- */
 const num = (v) => { const t = String(v == null ? '' : v).trim(); if (!t) return NaN; return parseFloat(t.indexOf(',') > -1 ? t.replace(/\./g, '').replace(',', '.') : t); };
 const ctx = {
-  get S() { return S; }, $, esc, curto, brl, fh, fmtDate, dayStr, toast, num, avgReal,
+  get S() { return S; }, agradecimento: (b) => mensagemAgradecimento(b), renderTop: () => renderTop(), $, esc, curto, brl, fh, fmtDate, dayStr, toast, num, avgReal,
   refreshOrcar() { drawRows(); updOrc(); },
 };
 const VIEWS = {
   inicio: renderInicio, orcar: renderOrcar, orcamentos: renderOrcamentos, servico: renderServico, valor: renderValor, mais: renderMais,
-  agenda: () => agendaMod.render(ctx), caixa: () => caixaMod.render(ctx), tabela: () => tabelaMod.render(ctx), prompts: () => promptsMod.render(ctx), compras: () => comprasMod.render(ctx), habilidades: () => habMod.render(ctx),
+  agenda: () => agendaMod.render(ctx), caixa: () => caixaMod.render(ctx), tabela: () => tabelaMod.render(ctx), prompts: () => promptsMod.render(ctx), compras: () => comprasMod.render(ctx), habilidades: () => habMod.render(ctx), funil: () => funilMod.render(ctx),
 };
-const TABMAP = { orcar: 'orcamentos', servico: 'inicio', valor: 'mais', tabela: 'mais', prompts: 'mais', compras: 'mais', habilidades: 'mais' };
+const TABMAP = { orcar: 'orcamentos', servico: 'inicio', valor: 'mais', tabela: 'mais', prompts: 'mais', compras: 'mais', habilidades: 'mais', funil: 'mais' };
 function route() {
   if (!S.uid) return;
   let v = location.hash.slice(1); if (!VIEWS[v]) v = 'inicio';
@@ -525,7 +532,7 @@ function route() {
   $$('#tabs a').forEach((el) => el.classList.toggle('on', el.getAttribute('data-t') === tab));
   const fab = $('#fab'); if (fab) fab.hidden = v === 'orcar' || v === 'servico';
   VIEWS[v]();
-  if (v === 'valor' || v === 'tabela' || v === 'prompts' || v === 'compras' || v === 'habilidades') $('#v-' + v).insertAdjacentHTML('afterbegin', '<button class="linkbtn" style="text-decoration:none;padding:0 0 6px" data-a="goto" data-v="mais">‹ Mais</button>');
+  if (v === 'valor' || v === 'tabela' || v === 'prompts' || v === 'compras' || v === 'habilidades' || v === 'funil') $('#v-' + v).insertAdjacentHTML('afterbegin', '<button class="linkbtn" style="text-decoration:none;padding:0 0 6px" data-a="goto" data-v="mais">‹ Mais</button>');
   renderTop(); window.scrollTo(0, 0);
 }
 function go(v) { if (location.hash === '#' + v) route(); else location.hash = '#' + v; }
@@ -662,6 +669,7 @@ document.addEventListener('click', async (e) => {
     if (await promptsMod.click(a, t, ctx)) return;
     if (await comprasMod.click(a, t, ctx)) return;
     if (await habMod.click(a, t, ctx)) return;
+    if (await funilMod.click(a, t, ctx)) return;
     if (await caixaMod.click(a, t, ctx)) return;
     if (await agendaMod.click(a, t, ctx)) return;
 
@@ -740,6 +748,7 @@ document.addEventListener('click', async (e) => {
       const dig = (bb.tel || '').replace(/\D/g, '');
       if (dig.length < 10) { toast('Cadastre o WhatsApp do cliente em "Ver e enviar o orçamento"'); return; }
       if (!S.linkAval) toast('Dica: cadastre seu link de avaliação em Mais › Sua marca para ele ir junto');
+      try { const f = await api.saveFunil(bb.id, 'pos0', 'feito'); S.funil = S.funil.filter((x) => !(x.orcId === bb.id && x.etapa === 'pos0')).concat(f); } catch (er) { /* segue para o WhatsApp mesmo assim */ }
       window.location.href = 'https://wa.me/' + (dig.length >= 12 && dig.slice(0, 2) === '55' ? dig : '55' + dig) + '?text=' + encodeURIComponent(mensagemAgradecimento(bb));
       return;
     }
@@ -904,7 +913,7 @@ async function start(user) {
     S = blank();
     S.uid = user.id; S.email = user.email || '';
     S.nome = r.profile.nome; S.tema = aplicaTema(r.profile.tema); S.meta = r.profile.meta; S.custos = r.profile.custos; S.dias = r.profile.dias; S.hdia = r.profile.hdia;
-    S.logo = r.logo ? await circleLogo(r.logo) : null; S.logoPath = r.profile.logoPath; S.budgets = r.budgets; S.tabela = r.tabela; S.lanc = r.lanc; S.prompts = r.prompts; S.catalogo = r.catalogo; S.linkAval = r.profile.linkAval; S.compras = r.compras; S.habilidades = r.habilidades; S.disp = r.disp;
+    S.logo = r.logo ? await circleLogo(r.logo) : null; S.logoPath = r.profile.logoPath; S.budgets = r.budgets; S.tabela = r.tabela; S.lanc = r.lanc; S.prompts = r.prompts; S.catalogo = r.catalogo; S.linkAval = r.profile.linkAval; S.compras = r.compras; S.habilidades = r.habilidades; S.funil = r.funil; S.disp = r.disp;
     const ativo = S.budgets.filter((b) => b.status === 'aprovado')[0]; S.osId = ativo ? ativo.id : null;
     show('app'); route();
   } catch (err) {
