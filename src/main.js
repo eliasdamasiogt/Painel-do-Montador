@@ -429,7 +429,7 @@ function pecasCard(b) {
   if (fim && !os.pecas.length) return '';
   const linhas = os.pecas.map((p) => fim
     ? '<div class="row" style="justify-content:space-between;flex-wrap:nowrap"><span style="min-width:0;overflow-wrap:anywhere">' + esc(p.nome) + '<span class="muted small"> · ' + p.qtd + ' × ' + brl(p.valor) + '</span></span><b class="num">' + brl(p.qtd * p.valor) + '</b></div>'
-    : '<div class="stack" style="gap:8px;border-top:1px solid var(--line);padding-top:10px"><div class="row" style="flex-wrap:nowrap;gap:8px;align-items:flex-end"><label class="field" style="flex:1;min-width:0"><span class="lbl">Item</span><input class="in" data-pn="' + p.id + '" value="' + esc(p.nome) + '" placeholder="Ex.: Parafuso 4x40"></label><button class="x" style="min-height:44px;width:40px" data-a="p-del" data-id="' + p.id + '" aria-label="Remover item">✕</button></div>' +
+    : '<div class="stack" style="gap:8px;border-top:1px solid var(--line);padding-top:10px"><div class="row" style="flex-wrap:nowrap;gap:8px;align-items:flex-end"><label class="field" style="flex:1;min-width:0"><span class="lbl">Item</span><input class="in" data-pn="' + p.id + '" value="' + esc(p.nome) + '" placeholder="Ex.: Parafuso 4x40"></label><button class="x" style="min-height:44px;width:40px" data-a="peca-del" data-id="' + p.id + '" aria-label="Remover item">✕</button></div>' +
       '<div class="grid2"><label class="field"><span class="lbl">Quantidade</span><input class="in" inputmode="numeric" data-pq="' + p.id + '" value="' + p.qtd + '"></label><label class="field"><span class="lbl">Valor de cada (R$)</span><input class="in" inputmode="decimal" data-pv="' + p.id + '" value="' + (p.valor || '') + '" placeholder="0,00"></label></div>' +
       '<div class="row" style="justify-content:space-between"><span class="muted small">Subtotal: <b class="num" id="ps-' + p.id + '">' + brl(p.qtd * p.valor) + '</b></span><button class="chip" data-a="p-tocat" data-id="' + p.id + '">Salvar na minha lista</button></div></div>').join('');
   const lista = S.catOpen ? '<div class="stack" style="gap:8px;border-top:1px solid var(--line);padding-top:10px"><span class="lbl" style="margin:0">Minha lista de peças</span>' +
@@ -437,7 +437,7 @@ function pecasCard(b) {
     '<div class="row" style="flex-wrap:nowrap;gap:8px;align-items:flex-end" data-catrow="new"><label class="field" style="flex:1;min-width:0"><span class="lbl">Novo item da lista</span><input class="in" data-cn="new" placeholder="Ex.: Dobradiça"></label><label class="field" style="width:92px"><span class="lbl">Valor (R$)</span><input class="in" inputmode="decimal" data-cv="new" placeholder="0,00"></label><button class="chip" data-a="cat-save" data-id="new">Adicionar</button></div></div>' : '';
   return '<h2>Peças e itens adicionais</h2><div class="card stack">' +
     (fim ? '' : '<p class="small muted" style="margin:0">Faltou parafuso ou outra peça? Anote aqui. Ao encerrar o serviço, o total entra no orçamento e você envia o orçamento final ao cliente.</p>' +
-      '<div class="row">' + S.catalogo.map((c) => '<button class="chip" data-a="p-add" data-id="' + c.id + '">+ ' + esc(c.nome) + '</button>').join('') + '<button class="chip" data-a="p-new">+ Outro item</button><button class="chip' + (S.catOpen ? ' on' : '') + '" data-a="cat-toggle">Minha lista ✎</button></div>') +
+      '<div class="row">' + S.catalogo.map((c) => '<button class="chip" data-a="p-add" data-id="' + c.id + '">+ ' + esc(c.nome) + '</button>').join('') + '<button class="chip" data-a="peca-new">+ Outro item</button><button class="chip' + (S.catOpen ? ' on' : '') + '" data-a="cat-toggle">Minha lista ✎</button></div>') +
     linhas + lista +
     (os.pecas.length ? '<div class="row" style="justify-content:space-between;border-top:1px solid var(--line);padding-top:10px"><span class="muted">Total em peças</span><b class="num" id="pc-total">' + brl(pecasTot(os)) + '</b></div>' : '') +
     (os.pecas.some((p) => !(p.valor > 0)) && !fim ? '<p class="small muted" style="margin:0">Itens sem valor não entram na soma.</p>' : '') + '</div>';
@@ -699,8 +699,8 @@ document.addEventListener('click', async (e) => {
       const c = S.catalogo.filter((x) => x.id === id)[0]; if (!c || !os) return;
       os.pecas.push({ id: crypto.randomUUID(), nome: c.nome, qtd: 1, valor: c.valor }); bg(api.updateOS(os.id, { pecas: os.pecas })); renderServico(); return;
     }
-    if (a === 'p-new') { os.pecas.push({ id: crypto.randomUUID(), nome: '', qtd: 1, valor: 0 }); renderServico(); const ins = document.querySelectorAll('[data-pn]'); if (ins.length) ins[ins.length - 1].focus(); return; }
-    if (a === 'p-del') { os.pecas = os.pecas.filter((p) => p.id !== id); bg(api.updateOS(os.id, { pecas: os.pecas })); renderServico(); return; }
+    if (a === 'peca-new') { os.pecas.push({ id: crypto.randomUUID(), nome: '', qtd: 1, valor: 0 }); renderServico(); const ins = document.querySelectorAll('[data-pn]'); if (ins.length) ins[ins.length - 1].focus(); return; }
+    if (a === 'peca-del') { os.pecas = os.pecas.filter((p) => p.id !== id); bg(api.updateOS(os.id, { pecas: os.pecas })); renderServico(); return; }
     if (a === 'p-tocat') {
       const p = os.pecas.filter((x) => x.id === id)[0]; if (!p || !p.nome.trim()) { toast('Dê um nome ao item primeiro'); return; }
       if (S.catalogo.some((c) => c.nome.toLowerCase() === p.nome.trim().toLowerCase())) { toast('Esse item já está na sua lista'); return; }
