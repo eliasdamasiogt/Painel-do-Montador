@@ -13,7 +13,8 @@ const soma = (l) => l.reduce((s, c) => s + tot(c), 0);
 
 function linha(ctx, c) {
   const esc = ctx.esc, brl = ctx.brl;
-  return '<div class="trow"><div class="tn"><b>' + esc(c.nome) + '</b><span class="tprice">' + brl(tot(c)) + '</span></div>' +
+  const foto = c.imagem ? '<img class="cimg" src="' + esc(c.imagem) + '" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">' : '';
+  return '<div class="trow">' + foto + '<div class="tn"><b>' + esc(c.nome) + '</b><span class="tprice">' + brl(tot(c)) + '</span></div>' +
     '<div class="tp2"><span class="muted small">' + (c.qtd > 1 ? c.qtd + ' × ' + brl(c.valor) : brl(c.valor)) + (c.recorrente ? ' · todo mês' : '') + (c.link ? ' · <a href="' + esc(c.link) + '" target="_blank" rel="noopener noreferrer">Ver produto (' + esc(host(c.link)) + ')</a>' : '') + '</span>' +
     '<span class="row" style="gap:6px">' +
     (c.recorrente ? '' : '<button class="chip" data-a="c-ok" data-id="' + c.id + '">' + (c.comprado ? 'Desfazer' : 'Já comprei') + '</button>') +
@@ -33,8 +34,24 @@ function form(ctx, c) {
     (c.id !== 'new' ? '<button class="btn ghost sm" data-a="c-cancel">Cancelar</button>' : '') + '</div></div>';
 }
 
-export function render(ctx) {
+const tentadas = new Set();
+async function buscarImagens(ctx) {
+  const S = ctx.S;
+  const fila = S.compras.filter((c) => c.link && !c.imagem && !tentadas.has(c.id + '|' + c.link));
+  let mudou = false;
+  for (const c of fila) {
+    tentadas.add(c.id + '|' + c.link);
+    try {
+      const img = await api.buscarImagemLink(c.link);
+      if (img) { await api.setCompraImagem(c.id, img); c.imagem = img; mudou = true; }
+    } catch (e) { /* sem imagem: segue sem foto */ }
+  }
+  if (mudou && location.hash === '#compras' && !S.cEdit) render(ctx, true);
+}
+
+export function render(ctx, semBusca) {
   const S = ctx.S, brl = ctx.brl;
+  if (!semBusca) setTimeout(() => buscarImagens(ctx), 50);
   const unicas = S.compras.filter((c) => !c.recorrente && !c.comprado), rec = S.compras.filter((c) => c.recorrente), feitas = S.compras.filter((c) => !c.recorrente && c.comprado);
   const edit = S.cEdit && S.cEdit !== 'new' ? S.compras.filter((c) => c.id === S.cEdit)[0] : null;
   const grupo = (titulo, list) => list.length ? '<h2>' + titulo + '</h2><div class="card" style="padding-top:4px;padding-bottom:4px">' + list.map((c) => (edit && edit.id === c.id) ? form(ctx, c) : linha(ctx, c)).join('') + '</div>' : '';
@@ -83,6 +100,8 @@ export async function click(a, t, ctx) {
     try {
       const saved = await api.saveCompra({ id: id === 'new' ? null : id, nome, valor, qtd: Math.min(qtd, 9999), recorrente: g('rec') === '1', link });
       const old = S.compras.filter((x) => x.id === id)[0];
+      if (old && old.link === saved.link) saved.imagem = old.imagem;
+      else if (old && saved.imagem) { saved.imagem = ''; api.setCompraImagem(id, null).catch(() => {}); }
       if (old) {
         saved.comprado = old.comprado; S.compras[S.compras.indexOf(old)] = saved;
         if (old.comprado && saved.valor * saved.qtd > 0) {

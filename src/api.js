@@ -369,7 +369,7 @@ export async function deletePrompt(id) {
 }
 
 /* ---------- compras e investimentos ---------- */
-const mapCompra = (r) => ({ id: r.id, nome: r.nome, valor: Number(r.valor), qtd: r.qtd, recorrente: !!r.recorrente, comprado: !!r.comprado, link: r.link || '' });
+const mapCompra = (r) => ({ id: r.id, nome: r.nome, valor: Number(r.valor), qtd: r.qtd, recorrente: !!r.recorrente, comprado: !!r.comprado, link: r.link || '', imagem: r.imagem_url || '' });
 export async function saveCompra(row) {
   const body = { nome: row.nome, valor: row.valor, qtd: row.qtd, recorrente: row.recorrente, link: row.link || null };
   if (row.id) {
@@ -438,5 +438,14 @@ export async function saveFunil(orcId, etapa, resultado) {
 }
 export async function deleteFunil(orcId, etapas) {
   const { error } = await supabase.from('funil_acoes').delete().eq('orcamento_id', orcId).in('etapa', etapas);
+  fail(error);
+}
+export async function buscarImagemLink(url) {
+  const { data, error } = await supabase.functions.invoke('link-preview', { body: { url } });
+  if (error) return null;
+  return data && data.image ? data.image : null;
+}
+export async function setCompraImagem(id, imagem) {
+  const { error } = await supabase.from('compras').update({ imagem_url: imagem || null }).eq('id', id);
   fail(error);
 }
