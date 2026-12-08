@@ -436,3 +436,7 @@ export async function saveFunil(orcId, etapa, resultado) {
   const { data, error } = await supabase.from('funil_acoes').upsert({ orcamento_id: orcId, etapa, resultado, feito_em: new Date().toISOString() }, { onConflict: 'orcamento_id,etapa' }).select().single();
   fail(error); return mapFunil(data);
 }
+export async function deleteFunil(orcId, etapas) {
+  const { error } = await supabase.from('funil_acoes').delete().eq('orcamento_id', orcId).in('etapa', etapas);
+  fail(error);
+}

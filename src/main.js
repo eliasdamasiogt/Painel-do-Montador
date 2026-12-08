@@ -208,7 +208,7 @@ function showRecusa(id) {
 /* ---------- INÍCIO ---------- */
 function funilAviso() {
   const n = funilMod.pendentesHoje(S, dayStr(0)).length; if (!n) return '';
-  return '<button class="card linkrow" style="margin-top:14px;border-color:var(--accent)" data-a="goto" data-v="funil"><span style="min-width:0;flex:1"><b>' + n + (n === 1 ? ' contato de cliente para fazer' : ' contatos de clientes para fazer') + '</b><span class="muted small" style="display:block">Retornos, agradecimentos e pedidos de indicação com mensagem pronta</span></span><span class="muted" style="font-size:22px">›</span></button>';
+  return '<button class="card linkrow" style="margin-top:14px;border-color:var(--bronze)" data-a="goto" data-v="funil"><span style="min-width:0;flex:1"><b>' + n + (n === 1 ? ' contato de cliente para fazer' : ' contatos de clientes para fazer') + '</b><span class="muted small" style="display:block">Retornos, agradecimentos e pedidos de indicação com mensagem pronta</span></span><span class="muted" style="font-size:22px">›</span></button>';
 }
 function renderInicio() {
   const R = results();

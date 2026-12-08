@@ -65,18 +65,109 @@ function card(ctx, t, pronta) {
     '<button class="btn ghost sm" data-a="f-pular" data-id="' + id + '" data-k="' + t.k + '">Pular</button></div></div>';
 }
 
+/* ---------- Kanban ---------- */
+export const COLS = [
+  { t: 'Orçamento enviado', sub: 'aguardando resposta' },
+  { t: 'Em serviço', sub: 'aprovado' },
+  { t: 'Entregue', sub: 'agradecer e pedir avaliação' },
+  { t: 'Agradecido', sub: 'checar em 3 dias' },
+  { t: 'Acompanhado', sub: 'pedir indicação em 10 dias' },
+  { t: 'Indicação pedida', sub: 'retorno em 60 dias' },
+  { t: 'Finalizado', sub: 'cliente atendido' },
+  { t: 'Não fechou', sub: 'recusou o orçamento' },
+];
+const POS = ['pos0', 'pos1', 'pos2', 'pos3'];
+export function colunaDe(S, b) {
+  if (b.status === 'enviado') return 0;
+  if (b.status === 'aprovado') return 1;
+  if (b.status === 'recusado') return 7;
+  if (b.status !== 'concluido') return -1;
+  const ok = new Set(S.funil.filter((f) => f.orcId === b.id).map((f) => f.etapa));
+  let n = 0; while (n < 4 && ok.has(POS[n])) n++;
+  return 2 + n;
+}
+
+function kcard(ctx, b, col, prox) {
+  const esc = ctx.esc, ex = prox[b.id];
+  const pill = ex ? quando(ex, ctx) : '';
+  return '<div class="kcard" data-card="' + b.id + '"><div class="row" style="justify-content:space-between;flex-wrap:nowrap;gap:8px;align-items:flex-start">' +
+    '<b style="min-width:0;overflow-wrap:anywhere">' + esc(b.cliente) + '</b>' +
+    (col >= 2 && col <= 6 ? '<span class="kgrip" data-grip="' + b.id + '" aria-label="Arrastar">⠿</span>' : '') + '</div>' +
+    '<span class="muted small">' + esc(ctx.curto(b.bairro) || '—') + ' · ' + ctx.brl(b.cobrado) + '</span>' + pill +
+    (ex ? '<button class="btn sm" style="margin-top:4px" data-a="f-zap" data-id="' + b.id + '" data-k="' + ex.k + '">' + esc(ETAPAS[ex.k].titulo) + '</button>' : '') + '</div>';
+}
+
+function kanban(ctx) {
+  const S = ctx.S, hoje = ctx.dayStr(0), prox = {};
+  tarefas(S, hoje).forEach((t) => { if (!prox[t.b.id]) prox[t.b.id] = t; });
+  const cols = COLS.map(() => []);
+  S.budgets.forEach((b) => { const c = colunaDe(S, b); if (c >= 0) cols[c].push(b); });
+  return '<div class="kb" id="kb">' + COLS.map((c, i) => '<div class="kcol" data-col="' + i + '"><div class="khead"><b>' + c.t + '</b><span class="kcount">' + cols[i].length + '</span></div><span class="muted small" style="display:block;margin:-4px 0 8px">' + c.sub + '</span>' +
+    (cols[i].length ? cols[i].map((b) => kcard(ctx, b, i, prox)).join('') : '<div class="kempty">vazio</div>') + '</div>').join('') + '</div>' +
+    '<p class="small muted" style="margin:8px 0 0">Segure o ícone ⠿ do cartão e arraste para a etapa seguinte. Orçamento enviado, em serviço e não fechou mudam sozinhos conforme o orçamento.</p>';
+}
+
+async function mover(ctx, id, col) {
+  const S = ctx.S, b = S.budgets.filter((x) => x.id === id)[0]; if (!b) return;
+  const de = colunaDe(S, b);
+  if (col === de) return;
+  if (col < 2 || col > 6 || de < 2 || de > 6) { ctx.toast('Essa etapa muda sozinha pela aba Orçamentos'); return; }
+  const alvo = col - 2;
+  try {
+    if (alvo > de - 2) for (let i = de - 2; i < alvo; i++) { const f = await api.saveFunil(id, POS[i], 'feito'); S.funil = S.funil.filter((x) => !(x.orcId === id && x.etapa === POS[i])).concat(f); }
+    else { const rem = POS.slice(alvo); await api.deleteFunil(id, rem); S.funil = S.funil.filter((x) => !(x.orcId === id && rem.indexOf(x.etapa) > -1)); }
+  } catch (er) { ctx.toast('Não consegui mover. Tente de novo.'); }
+  render(ctx); if (ctx.renderTop) ctx.renderTop();
+}
+
+let drag = null;
+document.addEventListener('pointerdown', (e) => {
+  const g = e.target.closest && e.target.closest('[data-grip]'); if (!g || !window.__funilCtx) return;
+  const card = g.closest('[data-card]'), r = card.getBoundingClientRect();
+  const ghost = card.cloneNode(true); ghost.classList.add('kghost');
+  ghost.style.width = r.width + 'px'; ghost.style.left = r.left + 'px'; ghost.style.top = r.top + 'px';
+  document.body.appendChild(ghost); card.classList.add('kdrag');
+  drag = { id: g.getAttribute('data-grip'), ghost, card, dx: e.clientX - r.left, dy: e.clientY - r.top, col: null };
+  try { g.setPointerCapture(e.pointerId); } catch (er) { /* ok */ }
+  e.preventDefault();
+});
+document.addEventListener('pointermove', (e) => {
+  if (!drag) return;
+  drag.ghost.style.left = (e.clientX - drag.dx) + 'px'; drag.ghost.style.top = (e.clientY - drag.dy) + 'px';
+  const kb = document.getElementById('kb');
+  if (kb) { const kr = kb.getBoundingClientRect(); if (e.clientX > kr.right - 50) kb.scrollLeft += 14; else if (e.clientX < kr.left + 50) kb.scrollLeft -= 14; }
+  drag.ghost.style.visibility = 'hidden';
+  const el = document.elementFromPoint(e.clientX, e.clientY); drag.ghost.style.visibility = '';
+  const col = el && el.closest ? el.closest('[data-col]') : null;
+  document.querySelectorAll('.kcol.over').forEach((c) => c.classList.remove('over'));
+  if (col) col.classList.add('over');
+  drag.col = col ? +col.getAttribute('data-col') : null;
+  e.preventDefault();
+}, { passive: false });
+function fimDrag() {
+  if (!drag) return; const d = drag; drag = null;
+  d.ghost.remove(); d.card.classList.remove('kdrag');
+  document.querySelectorAll('.kcol.over').forEach((c) => c.classList.remove('over'));
+  if (d.col != null) mover(window.__funilCtx, d.id, d.col);
+}
+document.addEventListener('pointerup', fimDrag);
+document.addEventListener('pointercancel', () => { if (!drag) return; const d = drag; drag = null; d.ghost.remove(); d.card.classList.remove('kdrag'); });
+
 export function render(ctx) {
-  const S = ctx.S, hoje = ctx.dayStr(0), todas = tarefas(S, hoje);
+  window.__funilCtx = ctx;
+  const S = ctx.S, hoje = ctx.dayStr(0), todas = tarefas(S, hoje), vista = S.funilVista || 'kanban';
   const ja = todas.filter((t) => t.atraso >= 0), prox = todas.filter((t) => t.atraso < 0 && t.atraso >= -14);
   const feitos = S.funil.filter((f) => f.resultado === 'feito').length;
   ctx.$('#v-funil').innerHTML = '<h1>Funil de clientes</h1><p class="sub">Para você não perder contato nem oportunidade: antes do serviço, depois da entrega e na hora de pedir indicação.</p>' +
     '<div class="stats"><div><span class="num">' + ja.length + '</span><span class="t">para fazer agora</span></div><div><span class="num">' + prox.length + '</span><span class="t">nos próximos 14 dias</span></div><div><span class="num">' + feitos + '</span><span class="t">contatos feitos</span></div></div>' +
-    '<h2>Fazer agora</h2>' + (ja.length ? '<div class="stack">' + ja.map((t) => card(ctx, t, true)).join('') + '</div>' : '<div class="card muted">Nada pendente. Quando um orçamento ficar sem resposta ou um serviço for encerrado, os contatos aparecem aqui no dia certo.</div>') +
-    '<h2>Próximos</h2>' + (prox.length ? '<div class="stack">' + prox.map((t) => card(ctx, t, false)).join('') + '</div>' : '<div class="card muted">Nenhum contato programado para os próximos dias.</div>') +
+    '<div class="row" style="margin:14px 0 10px"><button class="chip' + (vista === 'kanban' ? ' on' : '') + '" data-a="f-vista" data-v="kanban">Quadro</button><button class="chip' + (vista === 'lista' ? ' on' : '') + '" data-a="f-vista" data-v="lista">Lista de tarefas</button></div>' +
+    (vista === 'kanban' ? kanban(ctx) : '<h2>Fazer agora</h2>' + (ja.length ? '<div class="stack">' + ja.map((t) => card(ctx, t, true)).join('') + '</div>' : '<div class="card muted">Nada pendente. Quando um orçamento ficar sem resposta ou um serviço for encerrado, os contatos aparecem aqui no dia certo.</div>') +
+    '<h2>Próximos</h2>' + (prox.length ? '<div class="stack">' + prox.map((t) => card(ctx, t, false)).join('') + '</div>' : '<div class="card muted">Nenhum contato programado para os próximos dias.</div>')) +
     '<h2>Como funciona</h2><div class="card small muted stack" style="gap:6px"><span><b>Antes:</b> orçamento enviado sem resposta, retorno em 2 dias e último lembrete em 7 dias.</span><span><b>Depois:</b> agradecimento e avaliação no dia, "está tudo certo?" em 3 dias, indicação em 10 dias e retorno em 60 dias.</span><span>Ao abrir o WhatsApp a etapa é marcada como feita. Se o orçamento for aprovado ou recusado, os lembretes antes do serviço somem sozinhos.</span></div>';
 }
 
 export async function click(a, t, ctx) {
+  if (a === 'f-vista') { ctx.S.funilVista = t.getAttribute('data-v'); render(ctx); return true; }
   if (a !== 'f-zap' && a !== 'f-feito' && a !== 'f-pular') return false;
   const S = ctx.S, id = t.getAttribute('data-id'), k = t.getAttribute('data-k');
   const b = S.budgets.filter((x) => x.id === id)[0]; if (!b || !ETAPAS[k]) return true;
