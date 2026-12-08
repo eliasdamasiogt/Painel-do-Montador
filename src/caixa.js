@@ -1,5 +1,6 @@
 // Fluxo de caixa: entradas e saídas do negócio, por mês.
 import * as api from './api.js';
+import * as grafico from './grafico.js';
 
 const SAIDA = ['Ferramentas e materiais', 'Transporte', 'Despesa fixa', 'Reinvestimento', 'Alimentação', 'Outros'];
 const ENTRADA = ['Serviço', 'Outros'];
@@ -57,6 +58,7 @@ export function render(ctx) {
     '<div class="card cx-box"><span class="t">Saiu</span><span class="num" style="color:var(--bad)">' + brl(saiu) + '</span></div></div>' +
     '<div class="row" style="margin-top:12px;gap:8px"><span class="pill send">A receber ' + brl(aReceber) + '</span><span class="pill no">A pagar ' + brl(aPagar) + '</span></div>' +
 
+    grafico.html(ctx) +
     '<h2>Novo lançamento</h2><div class="card stack">' +
     '<div class="seg"><button class="' + (f.tipo === 'saida' ? 'on' : '') + '" data-a="cx-tipo" data-t="saida">Saída</button><button class="' + (f.tipo === 'entrada' ? 'on' : '') + '" data-a="cx-tipo" data-t="entrada">Entrada</button></div>' +
     '<div class="grid2"><label class="field"><span class="lbl">Valor (R$)</span><input class="in" inputmode="decimal" data-cf="valor" value="' + esc(f.valor) + '" placeholder="0,00"></label>' +
@@ -86,6 +88,7 @@ export function change(e, ctx) { return field(e.target, ctx); }
 
 export async function click(a, t, ctx) {
   const S = ctx.S; init(ctx);
+  if (await grafico.click(a, t, ctx)) return true;
   const id = t.getAttribute('data-id');
   if (a === 'cx-prev') { S.cx.m--; if (S.cx.m < 0) { S.cx.m = 11; S.cx.y--; } render(ctx); return true; }
   if (a === 'cx-next') { S.cx.m++; if (S.cx.m > 11) { S.cx.m = 0; S.cx.y++; } render(ctx); return true; }

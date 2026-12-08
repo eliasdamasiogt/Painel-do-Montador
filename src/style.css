@@ -308,3 +308,7 @@ html[data-tema="marfim"] .card{box-shadow:0 1px 2px rgba(60,45,20,.06)}
 .trow:has(.cimg){display:grid;grid-template-columns:56px minmax(0,1fr);column-gap:12px;align-items:start}
 .trow:has(.cimg)>.cimg{grid-row:1 / span 2;width:56px;height:56px;object-fit:cover;border-radius:10px;border:1px solid var(--line);background:var(--surface-2)}
 .trow:has(.cimg)>.tn,.trow:has(.cimg)>.tp2{grid-column:2}
+
+.gdot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px}
+.gsvg{display:block;touch-action:pan-y;max-height:260px}
+.gtip{min-height:18px}
