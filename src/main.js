@@ -475,10 +475,10 @@ function entregaCard(b) {
 
 function mensagemAgradecimento(b) {
   const primeiro = b.cliente.trim().split(/\s+/)[0];
-  const l = ['Olá, ' + primeiro + '! 😊', '', 'Serviço finalizado! Muito obrigado pela confiança e pela preferência.', '', 'Se puder, tire uma foto do móvel montado e me envie por aqui. Vou adorar ver o resultado 📸', ''];
-  if (S.linkAval) l.push('E, se você gostou do serviço, uma avaliação rápida no Google me ajuda muito a ser encontrado por mais pessoas:', S.linkAval, '');
-  else l.push('E, se você gostou do serviço, uma avaliação no Google me ajuda muito a ser encontrado por mais pessoas.', '');
-  l.push('Sem compromisso, tá? O mais importante é você estar satisfeito. Qualquer ajuste, é só me chamar.', '', 'Um abraço,', '*' + (S.nome || 'Montador') + '*');
+  const l = ['Opa, ' + primeiro + '! Passando para agradecer pela preferência. 😊', ''];
+  if (S.linkAval) l.push('Se puder, deixe sua avaliação no meu perfil do Google (pode ser com uma foto do móvel, se quiser):', S.linkAval, '');
+  else l.push('Se puder, deixe sua avaliação no meu perfil do Google (pode ser com uma foto do móvel, se quiser).', '');
+  l.push('Um abraço,', '*' + (S.nome || 'Montador') + '*');
   return l.join('\n');
 }
 
