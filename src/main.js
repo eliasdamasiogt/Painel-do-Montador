@@ -10,6 +10,7 @@ import * as promptsMod from './prompts.js';
 import * as comprasMod from './compras.js';
 import * as habMod from './habilidades.js';
 import * as funilMod from './funil.js';
+import * as avisosMod from './avisos.js';
 
 const $ = (s, r) => (r || document).querySelector(s);
 const $$ = (s, r) => Array.prototype.slice.call((r || document).querySelectorAll(s));
@@ -246,7 +247,8 @@ const ICONES = {
 function linkCard(v, titulo, sub) {
   return '<button class="card linkrow" data-a="goto" data-v="' + v + '"><span class="lkico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (ICONES[v] || '') + '</svg></span><span style="min-width:0;flex:1"><b>' + titulo + '</b><span class="muted small" style="display:block">' + sub + '</span></span><span class="muted" style="font-size:22px">›</span></button>';
 }
-function renderMais() {
+function renderMais() { renderMais0(); avisosMod.pintar(ctx); }
+function renderMais0() {
   $('#v-mais').innerHTML =
     '<h1>Mais</h1><p class="sub">Ajustes e ferramentas de apoio.</p>' +
     '<div class="stack">' + linkCard('valor', 'Valor-hora', 'Quanto você precisa cobrar por hora') + linkCard('tabela', 'Tabela de referência', 'Preços médios do mercado por móvel') + linkCard('compras', 'Compras e investimentos', 'Ferramentas, insumos e quanto de capital preciso') + linkCard('funil', 'Funil de clientes', 'Follow-ups, avaliação, indicação e retorno') + linkCard('habilidades', 'Habilidades', 'Pontos fracos para estudar, com links de aulas') + linkCard('prompts', 'Prompts', 'Textos prontos para copiar e usar na sua IA') + '</div>' +
@@ -255,6 +257,7 @@ function renderMais() {
     '<p class="small muted" style="margin:8px 2px 0">A logo e o nome aparecem no cabeçalho e no PDF do orçamento.</p>' +
     '<div class="card stack" style="margin-top:10px"><label class="field"><span class="lbl">Link de avaliação no Google</span><input class="in" id="linkaval" inputmode="url" value="' + esc(S.linkAval) + '" placeholder="Cole o link para pedir avaliações"></label>' +
     '<p class="small muted" style="margin:0">Vai junto na mensagem de agradecimento ao finalizar um serviço. No Google Perfil da Empresa, use a opção "Pedir avaliações" para copiar esse link.</p></div>' +
+    '<h2>Avisos no celular</h2>' + avisosMod.caixa() +
     '<h2>Aparência</h2><div class="tema-grid">' + TEMAS.map((t) => '<button class="tema' + (S.tema === t[0] ? ' on' : '') + '" data-a="tema" data-t="' + t[0] + '" aria-label="Tema ' + t[1] + '"><span class="sw">' + t[2].map((c) => '<i style="background:' + c + '"></i>').join('') + '</span><b>' + t[1] + '</b>' + (S.tema === t[0] ? '<span class="ck">✓</span>' : '') + '</button>').join('') + '</div>' +
     '<p class="small muted" style="margin:8px 2px 0">O tema vale para o app. O PDF do orçamento mantém o visual escuro premium.</p>' +
     '<h2>Conta</h2><div class="card row" style="justify-content:space-between"><span class="muted small" style="overflow-wrap:anywhere;min-width:0">' + esc(S.email) + '</span><button class="btn ghost sm" data-a="sair">Sair</button></div>' +
@@ -670,6 +673,7 @@ document.addEventListener('click', async (e) => {
     if (await comprasMod.click(a, t, ctx)) return;
     if (await habMod.click(a, t, ctx)) return;
     if (await funilMod.click(a, t, ctx)) return;
+    if (await avisosMod.click(a, t, ctx)) return;
     if (await caixaMod.click(a, t, ctx)) return;
     if (await agendaMod.click(a, t, ctx)) return;
 
