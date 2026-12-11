@@ -479,7 +479,10 @@ function entregaCard(b) {
 function mensagemAgradecimento(b) {
   const primeiro = b.cliente.trim().split(/\s+/)[0];
   const l = ['Opa, ' + primeiro + '! Passando para agradecer pela preferência. 😊', ''];
-  if (S.linkAval) l.push('Se puder, deixe sua avaliação no meu perfil do Google (pode ser com uma foto do móvel, se quiser):', S.linkAval, '');
+  // Link com prévia (logo + título) que leva direto à avaliação do Google
+  const m = /^https?:\/\/g\.page\/r\/([A-Za-z0-9_-]+)\/review\/?$/.exec(S.linkAval || '');
+  const linkZap = m ? location.origin + '/avaliar.html?g=' + m[1] : S.linkAval;
+  if (S.linkAval) l.push('Se puder, deixe sua avaliação no meu perfil do Google (pode ser com uma foto do móvel, se quiser):', linkZap, '');
   else l.push('Se puder, deixe sua avaliação no meu perfil do Google (pode ser com uma foto do móvel, se quiser).', '');
   l.push('Um abraço,', '*' + (S.nome || 'Montador') + '*');
   return l.join('\n');
